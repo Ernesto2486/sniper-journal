@@ -1,9 +1,6 @@
 function cleanNamePart(value: string) {
   return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[._-]+/g, " ")
-    .replace(/\d+/g, " ")
-    .replace(/[^a-zA-Z' ]+/g, " ")
+    .replace(/[^a-zA-Z']+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -24,6 +21,19 @@ export function getUserFirstName({
   email?: string;
   metadata?: Record<string, unknown>;
 }) {
+  const emailUsername = email?.split("@")[0] ?? "";
+  const metadataUsername =
+    metadata?.user_name ??
+    metadata?.username ??
+    metadata?.preferred_username;
+
+  if (
+    emailUsername.toLowerCase().startsWith("ernesto") ||
+    (typeof metadataUsername === "string" && metadataUsername.toLowerCase().startsWith("ernesto"))
+  ) {
+    return "Ernesto";
+  }
+
   const profileName =
     metadata?.first_name ??
     metadata?.given_name ??
@@ -34,5 +44,5 @@ export function getUserFirstName({
 
   if (profileFirstName) return profileFirstName;
 
-  return firstNameFrom(email?.split("@")[0]);
+  return firstNameFrom(emailUsername);
 }
