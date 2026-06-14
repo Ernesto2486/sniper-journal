@@ -304,6 +304,43 @@ export function TradeImportClient({
           </div>
         </section>
       ) : null}
+
+      {result?.diagnostics.length ? (
+        <section className="panel p-0">
+          <div className="border-b border-white/10 p-5">
+            <h2 className="text-xl font-semibold tracking-tight">Import Diagnostics</h2>
+            <p className="mt-2 text-sm text-slate-400">Every row shows the exact comparison method, fields, outcome, and matching database trade ID.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-white/10 text-sm">
+              <thead className="bg-white/5 text-left text-xs uppercase tracking-[0.2em] text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Row</th>
+                  <th className="px-4 py-3">Outcome</th>
+                  <th className="px-4 py-3">Comparison</th>
+                  <th className="px-4 py-3">Fields used</th>
+                  <th className="px-4 py-3">DB trade ID</th>
+                  <th className="px-4 py-3">Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 bg-slate-950/40">
+                {result.diagnostics.map((diagnostic) => (
+                  <tr key={`${diagnostic.rowNumber}-${diagnostic.status}`}>
+                    <td className="whitespace-nowrap px-4 py-3">{diagnostic.rowNumber}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{diagnostic.status}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{diagnostic.comparisonMethod}</td>
+                    <td className="min-w-96 px-4 py-3 font-mono text-xs text-slate-300">
+                      {Object.entries(diagnostic.comparisonFields).map(([key, value]) => `${key}=${value}`).join(" | ") || "None"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{diagnostic.matchingTradeId ?? "None"}</td>
+                    <td className="min-w-80 px-4 py-3">{diagnostic.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

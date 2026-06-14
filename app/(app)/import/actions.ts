@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthState } from "@/lib/data";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
-import { zonedDateKey } from "@/lib/timezone";
+import { zonedDateKey, zonedTimeKey } from "@/lib/timezone";
 import type { Market, TradingAccount } from "@/lib/types";
 
 const MARKETS = new Set(["Forex", "Futures", "Stocks", "Options", "Crypto"]);
@@ -43,8 +43,18 @@ type ImportFailure = {
 };
 
 type ImportSkip = {
+  matchingTradeId: string | null;
   rowNumber: number;
   reason: string;
+};
+
+type ImportDiagnostic = {
+  comparisonFields: Record<string, string>;
+  comparisonMethod: string;
+  matchingTradeId: string | null;
+  reason: string;
+  rowNumber: number;
+  status: "duplicate" | "failed" | "imported";
 };
 
 function cell(row: ImportTradeRow, key?: string) {
@@ -100,7 +110,8 @@ function normalizeTime(value: string) {
 
   const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
   if (!match) {
-    return trimmed.length === 5 ? trimmed : "09:30";
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? "09:30" : zonedTimeKey(parsed);
   }
 
   let hour = Number(match[1]);
@@ -168,7 +179,7 @@ function duplicateKey(values: {
   ].join("|");
 }
 
-function tradovateDuplicateKey(values: {
+function tradovateDuplicateComparison(values: {
   userId: string;
   accountId: string | null;
   row: ImportTradeRow;
@@ -193,21 +204,30 @@ function tradovateDuplicateKey(values: {
   }
 
   if (buyFillId && sellFillId) {
-    return `tradovate-fill|${buyFillId}|${sellFillId}`;
+    const comparisonFields = { buyFillId, sellFillId };
+    return {
+      comparisonFields,
+      comparisonMethod: "Tradovate fill IDs",
+      key: ["tradovate-fill", buyFillId, sellFillId].join("|")
+    };
   }
 
-  return [
-    "tradovate-fallback",
-    values.userId,
-    values.accountId ?? "unassigned",
-    values.instrument.trim().toUpperCase(),
+  const comparisonFields = {
+    userId: values.userId,
+    accountId: values.accountId ?? "unassigned",
+    symbol: values.instrument.trim().toUpperCase(),
     boughtTimestamp,
     soldTimestamp,
-    numberFrom(qty).toFixed(4),
-    numberFrom(buyPrice).toFixed(4),
-    numberFrom(sellPrice).toFixed(4),
-    numberFrom(pnl).toFixed(2)
-  ].join("|");
+    qty: numberFrom(qty).toFixed(4),
+    buyPrice: numberFrom(buyPrice).toFixed(4),
+    sellPrice: numberFrom(sellPrice).toFixed(4),
+    pnl: numberFrom(pnl).toFixed(2)
+  };
+  return {
+    comparisonFields,
+    comparisonMethod: "Tradovate execution fallback",
+    key: ["tradovate-fallback", ...Object.values(comparisonFields)].join("|")
+  };
 }
 
 function importKeyTag(key: string) {
@@ -231,13 +251,13 @@ function mapAccount(row: Record<string, unknown>): TradingAccount {
 
 export async function importTradesAction(request: ImportRequest) {
   if (!hasSupabaseEnv()) {
-    return { ok: false, message: "Connect Supabase to import trades.", totalRows: request.rows.length, importedRows: 0, skippedDuplicates: 0, failedRows: request.rows.length, failures: [] as ImportFailure[], skippedRows: [] as ImportSkip[] };
+    return { ok: false, message: "Connect Supabase to import trades.", totalRows: request.rows.length, importedRows: 0, skippedDuplicates: 0, failedRows: request.rows.length, failures: [] as ImportFailure[], skippedRows: [] as ImportSkip[], diagnostics: [] as ImportDiagnostic[] };
   }
 
   const auth = await getAuthState();
   const supabase = await createClient();
   if (!supabase || !auth.user) {
-    return { ok: false, message: "Sign in to import trades.", totalRows: request.rows.length, importedRows: 0, skippedDuplicates: 0, failedRows: request.rows.length, failures: [] as ImportFailure[], skippedRows: [] as ImportSkip[] };
+    return { ok: false, message: "Sign in to import trades.", totalRows: request.rows.length, importedRows: 0, skippedDuplicates: 0, failedRows: request.rows.length, failures: [] as ImportFailure[], skippedRows: [] as ImportSkip[], diagnostics: [] as ImportDiagnostic[] };
   }
 
   const { data: accountRows } = await supabase
@@ -270,11 +290,11 @@ export async function importTradesAction(request: ImportRequest) {
 
   const { data: existingRows } = await supabase
     .from("trades")
-    .select("date,time,instrument,direction,size,entry_price,exit_price,result_usd,setup_tags")
+    .select("id,date,time,instrument,direction,size,entry_price,exit_price,result_usd,setup_tags")
     .eq("user_id", auth.user.id);
 
-  const existingLegacyKeyCounts = new Map<string, number>();
-  const existingImportKeys = new Set<string>();
+  const existingLegacyMatches = new Map<string, string[]>();
+  const existingImportKeys = new Map<string, string>();
   for (const row of existingRows ?? []) {
     const legacyKey = duplicateKey({
       date: String(row.date),
@@ -286,18 +306,22 @@ export async function importTradesAction(request: ImportRequest) {
       exitPrice: Number(row.exit_price),
       resultUsd: Number(row.result_usd)
     });
-    existingLegacyKeyCounts.set(legacyKey, (existingLegacyKeyCounts.get(legacyKey) ?? 0) + 1);
+    existingLegacyMatches.set(legacyKey, [...(existingLegacyMatches.get(legacyKey) ?? []), String(row.id)]);
     if (Array.isArray(row.setup_tags)) {
       row.setup_tags
         .map(String)
         .filter((tag) => tag.startsWith("import-key:"))
-        .forEach((tag) => existingImportKeys.add(tag));
+        .forEach((tag) => existingImportKeys.set(tag, String(row.id)));
     }
   }
 
   const failures: ImportFailure[] = [];
   const skippedRows: ImportSkip[] = [];
+  const diagnostics: ImportDiagnostic[] = [];
   const inserts: Array<Record<string, unknown>> = [];
+  const pendingImportDiagnostics: ImportDiagnostic[] = [];
+  const pendingImportKeys = new Map<string, number>();
+  const pendingLegacyKeys = new Map<string, number>();
   let skippedDuplicates = 0;
 
   for (const [index, row] of request.rows.entries()) {
@@ -319,6 +343,14 @@ export async function importTradesAction(request: ImportRequest) {
 
     if (!date || !time || !instrument || !Number.isFinite(entryPrice) || !Number.isFinite(exitPrice) || !Number.isFinite(size) || !Number.isFinite(resultUsd)) {
       failures.push({ rowNumber, reason: "Missing or invalid required trade fields." });
+      diagnostics.push({
+        comparisonFields: {},
+        comparisonMethod: "Validation",
+        matchingTradeId: null,
+        reason: "Missing or invalid required trade fields.",
+        rowNumber,
+        status: "failed"
+      });
       continue;
     }
 
@@ -349,7 +381,7 @@ export async function importTradesAction(request: ImportRequest) {
     }
 
     const legacyKey = duplicateKey({ date, time, instrument, direction, size, entryPrice, exitPrice, resultUsd });
-    const tradovateKey = tradovateDuplicateKey({
+    const tradovateComparison = tradovateDuplicateComparison({
       userId: auth.user.id,
       accountId,
       row,
@@ -359,27 +391,80 @@ export async function importTradesAction(request: ImportRequest) {
       exitPrice,
       resultUsd
     });
-    const persistedImportKey = tradovateKey ? importKeyTag(tradovateKey) : null;
-    const existingLegacyMatches = existingLegacyKeyCounts.get(legacyKey) ?? 0;
+    const persistedImportKey = tradovateComparison ? importKeyTag(tradovateComparison.key) : null;
+    const matchingImportTradeId = persistedImportKey ? existingImportKeys.get(persistedImportKey) ?? null : null;
+    const matchingLegacyTradeIds = existingLegacyMatches.get(legacyKey) ?? [];
+    const legacyComparisonFields = {
+      date,
+      timeToMinute: time.slice(0, 5),
+      symbol: instrument,
+      direction,
+      qty: size.toFixed(4),
+      entryPrice: entryPrice.toFixed(4),
+      exitPrice: exitPrice.toFixed(4),
+      pnl: resultUsd.toFixed(2)
+    };
 
-    if (persistedImportKey && existingImportKeys.has(persistedImportKey)) {
+    if (tradovateComparison && persistedImportKey && matchingImportTradeId) {
       skippedDuplicates += 1;
-      skippedRows.push({ rowNumber, reason: "Duplicate Tradovate fill IDs or fallback trade key already imported." });
+      const reason = `Exact ${tradovateComparison.comparisonMethod} key matches database trade ${matchingImportTradeId}.`;
+      skippedRows.push({ matchingTradeId: matchingImportTradeId, rowNumber, reason });
+      diagnostics.push({
+        comparisonFields: tradovateComparison.comparisonFields,
+        comparisonMethod: tradovateComparison.comparisonMethod,
+        matchingTradeId: matchingImportTradeId,
+        reason,
+        rowNumber,
+        status: "duplicate"
+      });
       continue;
     }
 
-    if (!persistedImportKey && existingLegacyMatches > 0) {
-      existingLegacyKeyCounts.set(legacyKey, existingLegacyMatches - 1);
+    if (tradovateComparison && persistedImportKey && pendingImportKeys.has(persistedImportKey)) {
       skippedDuplicates += 1;
-      skippedRows.push({ rowNumber, reason: "Duplicate date, time, instrument, direction, size, prices, and P/L already imported." });
+      const matchingRowNumber = pendingImportKeys.get(persistedImportKey);
+      const reason = `Exact ${tradovateComparison.comparisonMethod} key matches CSV row ${matchingRowNumber}; no database trade exists yet.`;
+      skippedRows.push({ matchingTradeId: null, rowNumber, reason });
+      diagnostics.push({
+        comparisonFields: tradovateComparison.comparisonFields,
+        comparisonMethod: tradovateComparison.comparisonMethod,
+        matchingTradeId: null,
+        reason,
+        rowNumber,
+        status: "duplicate"
+      });
       continue;
     }
 
-    if (persistedImportKey && existingLegacyMatches > 0) {
-      existingLegacyKeyCounts.set(legacyKey, existingLegacyMatches - 1);
-      existingImportKeys.add(persistedImportKey);
+    if (!persistedImportKey && matchingLegacyTradeIds.length > 0) {
+      const matchingTradeId = matchingLegacyTradeIds.shift() ?? null;
       skippedDuplicates += 1;
-      skippedRows.push({ rowNumber, reason: "Matches one existing legacy import without stored Tradovate fill IDs." });
+      const reason = `Legacy composite key matches database trade ${matchingTradeId}.`;
+      skippedRows.push({ matchingTradeId, rowNumber, reason });
+      diagnostics.push({
+        comparisonFields: legacyComparisonFields,
+        comparisonMethod: "Legacy composite key",
+        matchingTradeId,
+        reason,
+        rowNumber,
+        status: "duplicate"
+      });
+      continue;
+    }
+
+    if (!persistedImportKey && pendingLegacyKeys.has(legacyKey)) {
+      skippedDuplicates += 1;
+      const matchingRowNumber = pendingLegacyKeys.get(legacyKey);
+      const reason = `Legacy composite key matches CSV row ${matchingRowNumber}; no database trade exists yet.`;
+      skippedRows.push({ matchingTradeId: null, rowNumber, reason });
+      diagnostics.push({
+        comparisonFields: legacyComparisonFields,
+        comparisonMethod: "Legacy composite key",
+        matchingTradeId: null,
+        reason,
+        rowNumber,
+        status: "duplicate"
+      });
       continue;
     }
 
@@ -416,18 +501,36 @@ export async function importTradesAction(request: ImportRequest) {
       setup_tags: persistedImportKey ? ["imported", "tradovate", persistedImportKey] : ["imported"],
       screenshot_url: null
     });
+    pendingImportDiagnostics.push({
+      comparisonFields: tradovateComparison?.comparisonFields ?? legacyComparisonFields,
+      comparisonMethod: tradovateComparison?.comparisonMethod ?? "Legacy composite key",
+      matchingTradeId: null,
+      reason: tradovateComparison
+        ? "No exact Tradovate key match found; row imported."
+        : "No legacy composite key match found; row imported.",
+      rowNumber,
+      status: "imported"
+    });
     if (persistedImportKey) {
-      existingImportKeys.add(persistedImportKey);
+      pendingImportKeys.set(persistedImportKey, rowNumber);
     } else {
-      existingLegacyKeyCounts.set(legacyKey, (existingLegacyKeyCounts.get(legacyKey) ?? 0) + 1);
+      pendingLegacyKeys.set(legacyKey, rowNumber);
     }
   }
 
+  diagnostics
+    .filter((diagnostic) => diagnostic.status === "duplicate")
+    .forEach((diagnostic) => console.info("[Import duplicate diagnostic]", JSON.stringify(diagnostic)));
+
   if (inserts.length) {
-    const { error } = await supabase.from("trades").insert(inserts);
+    const { data: insertedRows, error } = await supabase.from("trades").insert(inserts).select("id");
     if (error) {
-      return { ok: false, message: error.message, totalRows: request.rows.length, importedRows: 0, skippedDuplicates, failedRows: request.rows.length - skippedDuplicates, failures, skippedRows };
+      return { ok: false, message: error.message, totalRows: request.rows.length, importedRows: 0, skippedDuplicates, failedRows: request.rows.length - skippedDuplicates, failures, skippedRows, diagnostics };
     }
+    diagnostics.push(...pendingImportDiagnostics.map((diagnostic, index) => ({
+      ...diagnostic,
+      matchingTradeId: insertedRows?.[index]?.id ? String(insertedRows[index].id) : null
+    })));
   }
 
   revalidatePath("/dashboard");
@@ -446,7 +549,8 @@ export async function importTradesAction(request: ImportRequest) {
     skippedDuplicates,
     failedRows: failures.length,
     failures,
-    skippedRows
+    skippedRows,
+    diagnostics
   };
 }
 

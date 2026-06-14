@@ -31,6 +31,11 @@ export function zonedHour(date = new Date(), timeZone = DEFAULT_TIME_ZONE) {
   return Number(partsFor(date, timeZone).hour ?? 0);
 }
 
+export function zonedTimeKey(date = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const parts = partsFor(date, timeZone);
+  return `${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 export function zonedLongDate(date = new Date(), timeZone = DEFAULT_TIME_ZONE) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
