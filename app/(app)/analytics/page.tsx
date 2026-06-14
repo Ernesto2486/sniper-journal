@@ -1,23 +1,31 @@
-import { AccountFilter } from "@/components/account-filter";
+import Link from "next/link";
 import { ChartCard } from "@/components/chart-card";
 import { EquityCurveChart } from "@/components/equity-curve-chart";
 import { PerformanceBarChart } from "@/components/performance-bar-chart";
+import { SetupPerformanceSection } from "@/components/setup-performance-section";
 import { applyTradeFilters, buildDashboardAnalytics } from "@/lib/analytics";
 import { getDashboardData } from "@/lib/data";
 import { cn, formatCurrency } from "@/lib/utils";
-import type { EdgePerformancePoint } from "@/lib/types";
+import { MARKETS, type EdgePerformancePoint } from "@/lib/types";
 
 export default async function AnalyticsPage({
   searchParams
 }: {
-  searchParams: Promise<{ account?: string }>;
+  searchParams: Promise<{ account?: string; from?: string; to?: string; market?: string; timeframe?: string }>;
 }) {
   const params = await searchParams;
   const selectedAccount = params.account ?? "all";
   const { accounts, trades } = await getDashboardData();
-  const filteredTrades = applyTradeFilters(trades, { account: selectedAccount });
+  const filteredTrades = applyTradeFilters(trades, {
+    account: selectedAccount,
+    from: params.from,
+    to: params.to,
+    market: params.market,
+    timeframe: params.timeframe
+  });
   const analytics = buildDashboardAnalytics(filteredTrades);
   const { summary } = analytics;
+  const timeframes = [...new Set(trades.map((trade) => trade.executionTimeframe).filter(Boolean))].sort();
 
   return (
     <div className="space-y-6">
@@ -30,7 +38,35 @@ export default async function AnalyticsPage({
               Account rankings, expectancy, setup rankings, weekday data, weekly performance, and psychology rates all pull from the same trade journal.
             </p>
           </div>
-          <AccountFilter accounts={accounts} selectedAccount={selectedAccount} compact />
+          <form className="grid w-full gap-3 sm:grid-cols-2 xl:w-auto xl:grid-cols-5">
+            <div>
+              <label className="label">Account</label>
+              <select className="field" name="account" defaultValue={selectedAccount}>
+                <option value="all">All Accounts</option>
+                {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountName}</option>)}
+              </select>
+            </div>
+            <div><label className="label">From</label><input className="field" type="date" name="from" defaultValue={params.from} /></div>
+            <div><label className="label">To</label><input className="field" type="date" name="to" defaultValue={params.to} /></div>
+            <div>
+              <label className="label">Market</label>
+              <select className="field" name="market" defaultValue={params.market ?? "all"}>
+                <option value="all">All Markets</option>
+                {MARKETS.map((market) => <option key={market} value={market}>{market}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Timeframe</label>
+              <select className="field" name="timeframe" defaultValue={params.timeframe ?? "all"}>
+                <option value="all">All Timeframes</option>
+                {timeframes.map((timeframe) => <option key={timeframe} value={timeframe}>{timeframe}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-3 sm:col-span-2 xl:col-span-5 xl:justify-end">
+              <button className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950">Apply filters</button>
+              <Link href="/analytics" className="rounded-full border border-white/10 bg-white/5 px-5 py-3 text-sm font-semibold text-white">Reset</Link>
+            </div>
+          </form>
         </div>
       </section>
 
@@ -69,15 +105,10 @@ export default async function AnalyticsPage({
         <ChartCard title="Performance by account" description="Account P/L, trade count, and win-rate context.">
           <PerformanceBarChart data={analytics.performanceByAccount.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#2dd4bf" />
         </ChartCard>
-        <ChartCard title="Performance by setup" description="Setup P/L ranked by the actual playbooks you traded.">
-          <PerformanceBarChart data={analytics.setupStats.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#38bdf8" />
-        </ChartCard>
+        <PerformanceStatsTable title="Performance by Timeframe" rows={analytics.performanceByTimeframe} />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-2">
-        <PerformanceStatsTable title="Performance by Timeframe" rows={analytics.performanceByTimeframe} />
-        <PerformanceStatsTable title="Performance by Setup" rows={analytics.setupStats} />
-      </section>
+      <SetupPerformanceSection rows={analytics.setupStats} />
 
       <section className="grid gap-6 xl:grid-cols-2">
         <ChartCard title="Performance by timeframe" description="Execution timeframe P/L, trade count, and win-rate context.">

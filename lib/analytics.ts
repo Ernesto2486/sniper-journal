@@ -35,6 +35,7 @@ export function applyTradeFilters(trades: TradeRecord[], filters: TradeFilters) 
     if (filters.market && filters.market !== "all" && trade.market !== filters.market) return false;
     if (filters.setup && filters.setup !== "all" && trade.setup !== filters.setup) return false;
     if (filters.account && filters.account !== "all" && trade.tradingAccountId !== filters.account) return false;
+    if (filters.timeframe && filters.timeframe !== "all" && trade.executionTimeframe !== filters.timeframe) return false;
     if (filters.direction && filters.direction !== "all" && trade.direction !== filters.direction) return false;
     if (filters.result === "win" && trade.resultUsd <= 0) return false;
     if (filters.result === "loss" && trade.resultUsd >= 0) return false;
@@ -218,7 +219,9 @@ function buildEdgePerformance(
         trades: groupTrades.length,
         winRate: groupTrades.length ? (wins.length / groupTrades.length) * 100 : 0,
         averageRr: average(groupTrades.map((trade) => tradeRr(trade))),
-        profitFactor: grossLoss === 0 ? (grossProfit > 0 ? grossProfit : 0) : grossProfit / grossLoss
+        profitFactor: grossLoss === 0 ? (grossProfit > 0 ? grossProfit : 0) : grossProfit / grossLoss,
+        averageWinner: average(wins.map((trade) => trade.resultUsd)),
+        averageLoser: average(losses.map((trade) => trade.resultUsd))
       };
     })
     .sort((left, right) => right.pnl - left.pnl);

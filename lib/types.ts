@@ -243,6 +243,8 @@ export interface EdgePerformancePoint {
   winRate: number;
   averageRr: number;
   profitFactor: number;
+  averageWinner: number;
+  averageLoser: number;
 }
 
 export interface PeriodPerformancePoint {
@@ -263,6 +265,7 @@ export interface TradeFilters {
   market?: string;
   setup?: string;
   account?: string;
+  timeframe?: string;
   direction?: string;
   search?: string;
   result?: "win" | "loss" | "all";
