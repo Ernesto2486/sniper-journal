@@ -286,6 +286,13 @@ export default async function DashboardPage({
   const equityDrawdown = buildEquityDrawdown(analytics.equityCurve);
   const periodPerformance = groupTradesByPeriod(filteredTrades);
   const symbolPerformance = buildSymbolPerformance(filteredTrades);
+  const bestSetup = analytics.setupStats[0] ?? null;
+  const worstSetup = analytics.setupStats.length
+    ? [...analytics.setupStats].sort((left, right) => left.pnl - right.pnl)[0]
+    : null;
+  const mostTradedSetup = analytics.setupStats.length
+    ? [...analytics.setupStats].sort((left, right) => right.trades - left.trades || right.pnl - left.pnl)[0]
+    : null;
 
   return (
     <div className="space-y-6">
@@ -472,7 +479,36 @@ export default async function DashboardPage({
 
       <section className="grid gap-6 xl:grid-cols-2">
         <ChartCard title="Performance by setup" description="See which setups are actually paying you, not just the ones you like taking.">
+          <div className="mb-5 grid gap-3 sm:grid-cols-3">
+            <CompactSetupSummary label="Best setup" setup={bestSetup} tone="profit" />
+            <CompactSetupSummary label="Worst setup" setup={worstSetup} tone="loss" />
+            <CompactSetupSummary label="Most traded setup" setup={mostTradedSetup} />
+          </div>
           <PerformanceBarChart data={analytics.performanceBySetup.slice(0, 6)} color="#38bdf8" />
+          <div className="mt-5 overflow-x-auto rounded-2xl border border-white/10">
+            <table className="min-w-full divide-y divide-white/10 text-sm">
+              <thead className="bg-white/5 text-left text-xs uppercase tracking-[0.16em] text-slate-400">
+                <tr>
+                  <th className="whitespace-nowrap px-3 py-3">Setup</th>
+                  <th className="whitespace-nowrap px-3 py-3">Trades</th>
+                  <th className="whitespace-nowrap px-3 py-3">Win Rate</th>
+                  <th className="whitespace-nowrap px-3 py-3">Net P/L</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 bg-slate-950/40">
+                {analytics.setupStats.length ? analytics.setupStats.slice(0, 6).map((setup) => (
+                  <tr key={setup.label}>
+                    <td className="whitespace-nowrap px-3 py-3 font-medium">{setup.label}</td>
+                    <td className="px-3 py-3">{setup.trades}</td>
+                    <td className="px-3 py-3">{formatPercent(setup.winRate)}</td>
+                    <td className={cn("px-3 py-3 font-semibold", setup.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(setup.pnl)}</td>
+                  </tr>
+                )) : (
+                  <tr><td className="px-3 py-5 text-slate-400" colSpan={4}>No setup performance yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </ChartCard>
         <ChartCard title="Performance by account" description="Compare account P/L and trade frequency for the selected date range.">
           <PerformanceBarChart data={analytics.performanceByAccount.map((account) => ({ label: account.label, value: account.pnl, trades: account.trades, winRate: account.winRate }))} color="#2dd4bf" />
@@ -482,6 +518,29 @@ export default async function DashboardPage({
         <Link href={`/trades/new${selectedAccount !== "all" ? `?account=${selectedAccount}` : ""}`} className="rounded-full bg-emerald-400 px-6 py-3 text-sm font-semibold text-slate-950">
           Log new trade
         </Link>
+      </div>
+    </div>
+  );
+}
+
+function CompactSetupSummary({
+  label,
+  setup,
+  tone = "neutral"
+}: {
+  label: string;
+  setup: ReturnType<typeof buildDashboardAnalytics>["setupStats"][number] | null;
+  tone?: "profit" | "loss" | "neutral";
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
+      <p className="mt-2 truncate font-semibold text-slate-100">{setup?.label ?? "No data"}</p>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+        <span className="text-slate-500">{setup?.trades ?? 0} trades</span>
+        <span className={cn("font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>
+          {formatCurrency(setup?.pnl ?? 0)}
+        </span>
       </div>
     </div>
   );
