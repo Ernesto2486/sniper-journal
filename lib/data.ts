@@ -1,10 +1,10 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { buildDashboardAnalytics, sortTrades } from "@/lib/analytics";
+import { applyTradeFilters, buildDashboardAnalytics, sortTrades } from "@/lib/analytics";
 import { demoAccounts, demoTrades } from "@/lib/demo-data";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
-import type { AuthViewState, DashboardAnalytics, SetupRecord, TradeRecord, TradingAccount } from "@/lib/types";
+import type { AuthViewState, DashboardAnalytics, SetupRecord, TradeFilters, TradeRecord, TradingAccount } from "@/lib/types";
 
 function mapTradingAccount(row: Record<string, unknown>): TradingAccount {
   return {
@@ -235,6 +235,73 @@ export const getTrades = cache(async (): Promise<TradeRecord[]> => {
 
   return tradesData;
 });
+
+export async function getPaginatedTrades(
+  filters: TradeFilters,
+  page: number,
+  pageSize: number
+): Promise<{ trades: TradeRecord[]; total: number }> {
+  const auth = await getAuthState();
+  const accounts = await getTradingAccounts();
+
+  if (auth.isDemo) {
+    const filtered = applyTradeFilters(sortTrades(demoTrades), filters);
+    const from = (page - 1) * pageSize;
+    return {
+      trades: filtered.slice(from, from + pageSize),
+      total: filtered.length
+    };
+  }
+
+  const supabase = await createClient();
+  if (!supabase || !auth.user) {
+    return { trades: [], total: 0 };
+  }
+
+  const { data: subscription } = await supabase
+    .from("user_subscriptions")
+    .select("is_pro")
+    .eq("email", auth.user.email)
+    .maybeSingle();
+
+  let query = supabase
+    .from("trades")
+    .select("*", { count: "exact" })
+    .eq("user_id", auth.user.id);
+
+  if (filters.from) query = query.gte("date", filters.from);
+  if (filters.to) query = query.lte("date", filters.to);
+  if (filters.market && filters.market !== "all") query = query.eq("market", filters.market);
+  if (filters.setup && filters.setup !== "all") query = query.eq("setup", filters.setup);
+  if (filters.account && filters.account !== "all") query = query.eq("trading_account_id", filters.account);
+  if (filters.direction && filters.direction !== "all") query = query.eq("direction", filters.direction);
+  if (filters.result === "win") query = query.gt("result_usd", 0);
+  if (filters.result === "loss") query = query.lt("result_usd", 0);
+
+  const search = filters.search?.replace(/[%_,().]/g, " ").trim();
+  if (search) {
+    query = query.or(`instrument.ilike.%${search}%,setup.ilike.%${search}%,notes.ilike.%${search}%`);
+  }
+
+  const subscriptionLimit = subscription?.is_pro ? Number.POSITIVE_INFINITY : 5;
+  const requestedFrom = (page - 1) * pageSize;
+  const from = Math.min(requestedFrom, subscriptionLimit - 1);
+  const to = Math.min(from + pageSize - 1, subscriptionLimit - 1);
+
+  const { data, error, count } = await query
+    .order("date", { ascending: true })
+    .order("time", { ascending: true })
+    .range(from, to);
+
+  if (error || !data || requestedFrom >= subscriptionLimit) {
+    return { trades: [], total: Math.min(count ?? 0, subscriptionLimit) };
+  }
+
+  return {
+    trades: data.map((row) => mapTrade(row as Record<string, unknown>, accounts)),
+    total: Math.min(count ?? 0, subscriptionLimit)
+  };
+}
 
 export async function getTradeById(id: string) {
   const trades = await getTrades();

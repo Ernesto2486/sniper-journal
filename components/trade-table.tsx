@@ -18,6 +18,13 @@ export function TradeTable({ trades }: { trades: TradeRecord[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5 bg-slate-950/40">
+            {!trades.length ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  No trades match the selected filters.
+                </td>
+              </tr>
+            ) : null}
             {trades.map((trade) => (
               <tr key={trade.id} className="hover:bg-white/[0.03]">
                 <td className="px-4 py-4">

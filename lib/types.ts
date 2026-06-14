@@ -256,6 +256,8 @@ export interface TradeFilters {
   market?: string;
   setup?: string;
   account?: string;
+  direction?: string;
+  search?: string;
   result?: "win" | "loss" | "all";
 }
 
