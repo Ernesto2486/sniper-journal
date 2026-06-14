@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { chartTooltipStyles } from "@/components/chart-tooltip-styles";
 import type { EquityPoint, PerformancePoint } from "@/lib/types";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -92,7 +93,7 @@ export function AdvancedEquityCurveSection({
             <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} minTickGap={30} tickLine={false} axisLine={false} />
             <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={90} />
             <Tooltip
-              contentStyle={{ background: "#08111f", border: "1px solid rgba(148,163,184,0.16)", borderRadius: 16 }}
+              {...chartTooltipStyles}
               formatter={(value: number) => formatCurrency(value)}
             />
             <Area
@@ -156,7 +157,7 @@ export function PeriodPerformanceSection({ data }: { data: PeriodDataset }) {
             <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={18} />
             <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={86} />
             <Tooltip
-              contentStyle={{ background: "#08111f", border: "1px solid rgba(148,163,184,0.16)", borderRadius: 16 }}
+              {...chartTooltipStyles}
               formatter={(value: number) => formatCurrency(value)}
             />
             <Bar dataKey="value" radius={[10, 10, 0, 0]}>

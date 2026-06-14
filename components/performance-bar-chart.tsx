@@ -1,6 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { chartTooltipStyles } from "@/components/chart-tooltip-styles";
 import type { PerformancePoint } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ export function PerformanceBarChart({
           <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(value)} tickLine={false} axisLine={false} width={86} />
           <Tooltip
-            contentStyle={{ background: "#08111f", border: "1px solid rgba(148,163,184,0.16)", borderRadius: 16 }}
+            {...chartTooltipStyles}
             formatter={(value: number) => formatCurrency(value)}
           />
           <Bar dataKey="value" fill={color} radius={[10, 10, 0, 0]} />

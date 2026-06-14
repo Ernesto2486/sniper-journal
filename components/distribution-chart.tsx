@@ -1,6 +1,7 @@
 "use client";
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { chartTooltipStyles } from "@/components/chart-tooltip-styles";
 import type { DistributionPoint } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ export function DistributionChart({ data }: { data: DistributionPoint[] }) {
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{ background: "#08111f", border: "1px solid rgba(148,163,184,0.16)", borderRadius: 16 }}
+            {...chartTooltipStyles}
             formatter={(value: number, _name, payload) => [`${value} trades | ${formatCurrency(payload?.payload?.amount ?? 0)}`, "Count"]}
           />
         </PieChart>
