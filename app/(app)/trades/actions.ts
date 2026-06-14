@@ -112,7 +112,20 @@ export async function updateTradeAction(id: string, formData: FormData) {
   }
 
   const payload = buildTradePayload(formData);
-  const { error } = await supabase.from("trades").update(payload).eq("id", id).eq("user_id", auth.user.id);
+  const { data: existingTrade } = await supabase
+    .from("trades")
+    .select("setup_tags")
+    .eq("id", id)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+  const internalImportTags = Array.isArray(existingTrade?.setup_tags)
+    ? existingTrade.setup_tags.map(String).filter((tag) => tag.startsWith("import-key:"))
+    : [];
+  const { error } = await supabase
+    .from("trades")
+    .update({ ...payload, setup_tags: [...payload.setup_tags, ...internalImportTags] })
+    .eq("id", id)
+    .eq("user_id", auth.user.id);
 
   if (error) {
     redirect(`/trades/${id}?error=${encodeURIComponent(error.message)}`);

@@ -58,7 +58,9 @@ function mapTrade(row: Record<string, unknown>, accounts: TradingAccount[] = [])
     mistake: String(row.mistake ?? ""),
     lesson: String(row.lesson ?? ""),
     disciplineScore: Number(row.discipline_score),
-    setupTags: Array.isArray(row.setup_tags) ? row.setup_tags.map(String) : [],
+    setupTags: Array.isArray(row.setup_tags)
+      ? row.setup_tags.map(String).filter((tag) => !tag.startsWith("import-key:"))
+      : [],
     screenshotUrl: row.screenshot_url ? String(row.screenshot_url) : null,
     createdAt: String(row.created_at)
   };

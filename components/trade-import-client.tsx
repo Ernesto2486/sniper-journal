@@ -27,19 +27,19 @@ type CsvRow = Record<string, string>;
 type ImportResult = Awaited<ReturnType<typeof importTradesAction>>;
 
 const fields: Array<{ key: ImportColumnKey; label: string; required?: boolean; aliases: string[] }> = [
-  { key: "date", label: "Date", required: true, aliases: ["date", "trade date", "opened", "entry date"] },
-  { key: "time", label: "Time", required: true, aliases: ["time", "entry time", "opened time"] },
+  { key: "date", label: "Date", required: true, aliases: ["date", "trade date", "opened", "entry date", "bought timestamp"] },
+  { key: "time", label: "Time", required: true, aliases: ["time", "entry time", "opened time", "bought timestamp"] },
   { key: "market", label: "Market", required: true, aliases: ["market", "asset class", "type"] },
   { key: "instrument", label: "Instrument / Ticker", required: true, aliases: ["instrument", "ticker", "symbol", "contract"] },
   { key: "direction", label: "Direction", aliases: ["direction", "side", "buy/sell", "long/short", "buy sell"] },
-  { key: "entryPrice", label: "Entry price", required: true, aliases: ["entry", "entry price", "open price", "avg entry"] },
-  { key: "exitPrice", label: "Exit price", required: true, aliases: ["exit", "exit price", "close price", "avg exit"] },
+  { key: "entryPrice", label: "Entry price", required: true, aliases: ["entry", "entry price", "open price", "avg entry", "buy price"] },
+  { key: "exitPrice", label: "Exit price", required: true, aliases: ["exit", "exit price", "close price", "avg exit", "sell price"] },
   { key: "stopLoss", label: "Stop loss", aliases: ["stop", "stop loss", "sl"] },
   { key: "takeProfit", label: "Take profit", aliases: ["target", "take profit", "tp"] },
   { key: "size", label: "Size / Contracts", required: true, aliases: ["size", "contracts", "qty", "quantity", "shares"] },
   { key: "fees", label: "Fees", aliases: ["fees", "commission", "commissions"] },
   { key: "resultUsd", label: "P/L", required: true, aliases: ["p/l", "pl", "pnl", "profit", "profit loss", "realized p/l", "net pnl"] },
-  { key: "account", label: "Account", aliases: ["account", "account name", "brokerage account"] },
+  { key: "account", label: "Account", aliases: ["account", "account id", "account name", "brokerage account"] },
   { key: "setup", label: "Setup", aliases: ["setup", "strategy", "playbook"] },
   { key: "notes", label: "Notes", aliases: ["notes", "comment", "comments", "review"] }
 ];
@@ -189,7 +189,7 @@ export function TradeImportClient({
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Import trades</p>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight">Upload CSV, map columns, import safely.</h1>
-            <p className="mt-3 max-w-3xl text-slate-400">Preview every file before importing. Duplicate checks use date, time, instrument, direction, size, entry, exit, and P/L.</p>
+            <p className="mt-3 max-w-3xl text-slate-400">Preview every file before importing. Tradovate duplicates use fill IDs when available, with exact execution details as a fallback.</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5 text-right">
             <p className="label">Rows loaded</p>
@@ -286,6 +286,19 @@ export function TradeImportClient({
             {result.failures.slice(0, 20).map((failure) => (
               <p key={`${failure.rowNumber}-${failure.reason}`} className="rounded-2xl border border-rose-300/20 bg-rose-400/10 px-4 py-3">
                 Row {failure.rowNumber}: {failure.reason}
+              </p>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {result?.skippedRows.length ? (
+        <section className="panel p-6">
+          <h2 className="text-xl font-semibold tracking-tight">Skipped rows</h2>
+          <div className="mt-4 space-y-2 text-sm text-amber-100">
+            {result.skippedRows.slice(0, 20).map((skipped) => (
+              <p key={`${skipped.rowNumber}-${skipped.reason}`} className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3">
+                Row {skipped.rowNumber}: {skipped.reason}
               </p>
             ))}
           </div>
