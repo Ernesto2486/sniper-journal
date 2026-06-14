@@ -40,12 +40,6 @@ function greetingFor(hour: number) {
   return "Good evening";
 }
 
-function displayName(email?: string) {
-  if (!email) return "";
-  const name = email.split("@")[0]?.replace(/[._-]+/g, " ").trim();
-  return name ? name.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "";
-}
-
 function normalizeRange(value?: string): DateRangeKey {
   return dateRangeOptions.some((option) => option.value === value) ? (value as DateRangeKey) : "all";
 }
@@ -265,7 +259,7 @@ export default async function DashboardPage({
   const todaysPnl = accountFilteredTrades
     .filter((trade) => trade.date === today)
     .reduce((sum, trade) => sum + trade.resultUsd, 0);
-  const name = displayName(auth.user?.email);
+  const name = auth.user?.firstName ?? "";
   const greeting = `${greetingFor(zonedHour(now))}${name ? `, ${name}` : ""}`;
   const filterParams = {
     account: selectedAccount,

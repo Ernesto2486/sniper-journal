@@ -289,6 +289,7 @@ export interface AuthViewState {
   user: {
     id: string;
     email: string;
+    firstName: string;
   } | null;
   isDemo: boolean;
 }

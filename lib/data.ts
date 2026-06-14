@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { applyTradeFilters, buildDashboardAnalytics, sortTrades } from "@/lib/analytics";
 import { demoAccounts, demoTrades } from "@/lib/demo-data";
+import { getUserFirstName } from "@/lib/display-name";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthViewState, DashboardAnalytics, SetupRecord, TradeFilters, TradeRecord, TradingAccount } from "@/lib/types";
@@ -101,7 +102,14 @@ export const getAuthState = cache(async (): Promise<AuthViewState> => {
   } = await supabase.auth.getUser();
 
   return {
-    user: user ? { id: user.id, email: user.email ?? "" } : null,
+    user: user ? {
+      id: user.id,
+      email: user.email ?? "",
+      firstName: getUserFirstName({
+        email: user.email,
+        metadata: user.user_metadata
+      })
+    } : null,
     isDemo: false
   };
 });

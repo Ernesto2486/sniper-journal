@@ -10,7 +10,7 @@ export default async function AuthenticatedLayout({
 
   return (
     <main className="mx-auto grid min-h-screen max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:px-6">
-      <AppSidebar userEmail={auth.user?.email ?? "demo@apexjournal.local"} isDemo={auth.isDemo} />
+      <AppSidebar firstName={auth.user?.firstName || "Trader"} isDemo={auth.isDemo} />
       <div className="space-y-6">
         {auth.isDemo ? (
           <div className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-5 py-4 text-sm text-amber-100">
