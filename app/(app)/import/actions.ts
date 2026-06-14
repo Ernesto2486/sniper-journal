@@ -77,6 +77,56 @@ function numberFrom(value: string) {
   return Number.isFinite(parsed) ? parsed : NaN;
 }
 
+function parseCsvTimestampParts(value: string) {
+  const trimmed = value.trim();
+  const monthFirst = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  const yearFirst = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+
+  const match = monthFirst ?? yearFirst;
+  if (!match) {
+    return null;
+  }
+
+  const isMonthFirst = Boolean(monthFirst);
+  const yearValue = isMonthFirst ? match[3] : match[1];
+  const year = yearValue.length === 2 ? `20${yearValue}` : yearValue;
+  const month = isMonthFirst ? match[1] : match[2];
+  const day = isMonthFirst ? match[2] : match[3];
+  let hour = Number(match[4]);
+  const minute = match[5];
+  const second = match[6] ?? "00";
+  const meridiem = isMonthFirst ? match[7]?.toUpperCase() : undefined;
+
+  if (meridiem === "PM" && hour < 12) hour += 12;
+  if (meridiem === "AM" && hour === 12) hour = 0;
+
+  const yearNumber = Number(year);
+  const monthNumber = Number(month);
+  const dayNumber = Number(day);
+  const minuteNumber = Number(minute);
+  const secondNumber = Number(second);
+  const daysInMonth = new Date(Date.UTC(yearNumber, monthNumber, 0)).getUTCDate();
+  if (
+    monthNumber < 1 ||
+    monthNumber > 12 ||
+    dayNumber < 1 ||
+    dayNumber > daysInMonth ||
+    hour < 0 ||
+    hour > 23 ||
+    minuteNumber < 0 ||
+    minuteNumber > 59 ||
+    secondNumber < 0 ||
+    secondNumber > 59
+  ) {
+    return null;
+  }
+
+  return {
+    date: `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`,
+    time: `${String(hour).padStart(2, "0")}:${minute}:${second}`
+  };
+}
+
 function normalizeDate(value: string) {
   const trimmed = value.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
@@ -198,6 +248,14 @@ function tradovateDuplicateComparison(values: {
   const qty = rawCell(values.row, ["qty", "quantity"]) || String(values.size);
   const pnl = rawCell(values.row, ["pnl", "p/l", "netPnl"]) || String(values.resultUsd);
   const isTradovate = Boolean(buyFillId || sellFillId || boughtTimestamp || soldTimestamp);
+  const boughtTimestampParts = parseCsvTimestampParts(boughtTimestamp);
+  const soldTimestampParts = parseCsvTimestampParts(soldTimestamp);
+  const canonicalBoughtTimestamp = boughtTimestampParts
+    ? `${boughtTimestampParts.date} ${boughtTimestampParts.time}`
+    : boughtTimestamp;
+  const canonicalSoldTimestamp = soldTimestampParts
+    ? `${soldTimestampParts.date} ${soldTimestampParts.time}`
+    : soldTimestamp;
 
   if (!isTradovate) {
     return null;
@@ -216,8 +274,8 @@ function tradovateDuplicateComparison(values: {
     userId: values.userId,
     accountId: values.accountId ?? "unassigned",
     symbol: values.instrument.trim().toUpperCase(),
-    boughtTimestamp,
-    soldTimestamp,
+    boughtTimestamp: canonicalBoughtTimestamp,
+    soldTimestamp: canonicalSoldTimestamp,
     qty: numberFrom(qty).toFixed(4),
     buyPrice: numberFrom(buyPrice).toFixed(4),
     sellPrice: numberFrom(sellPrice).toFixed(4),
@@ -326,8 +384,21 @@ export async function importTradesAction(request: ImportRequest) {
 
   for (const [index, row] of request.rows.entries()) {
     const rowNumber = index + 2;
-    const date = normalizeDate(cell(row, request.mapping.date));
-    const time = normalizeTime(cell(row, request.mapping.time));
+    const boughtTimestamp = rawCell(row, ["boughtTimestamp"]);
+    const soldTimestamp = rawCell(row, ["soldTimestamp"]);
+    const isTradovateRow = Boolean(
+      rawCell(row, ["buyFillId"]) ||
+      rawCell(row, ["sellFillId"]) ||
+      boughtTimestamp ||
+      soldTimestamp
+    );
+    const mappedDateValue = cell(row, request.mapping.date);
+    const mappedTimeValue = cell(row, request.mapping.time);
+    const literalTradeTimestamp = isTradovateRow
+      ? parseCsvTimestampParts(mappedDateValue) ?? parseCsvTimestampParts(mappedTimeValue) ?? parseCsvTimestampParts(boughtTimestamp) ?? parseCsvTimestampParts(soldTimestamp)
+      : null;
+    const date = literalTradeTimestamp?.date ?? normalizeDate(mappedDateValue);
+    const time = literalTradeTimestamp?.time ?? normalizeTime(mappedTimeValue);
     const instrument = cell(row, request.mapping.instrument).toUpperCase();
     const market = normalizeMarket(cell(row, request.mapping.market));
     const entryPrice = numberFrom(cell(row, request.mapping.entryPrice));
