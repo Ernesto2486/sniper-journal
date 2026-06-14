@@ -177,6 +177,13 @@ export interface WeeklyPlanRecord {
   allowedSetups: string;
   setupsToAvoid: string;
   stopTradingConditions: string;
+  highImpactEvents: string;
+  earningsToWatch: string;
+  marketThemes: string;
+  bullishCatalysts: string;
+  bearishCatalysts: string;
+  weeklyBias: WeeklyPlanBias;
+  weeklyNotes: string;
   watchlist: WeeklyPlanWatchlistRow[];
 }
 

@@ -62,6 +62,13 @@ function emptyWeeklyPlan(weekStartDate: string, accountId: string | null): Weekl
     allowedSetups: "",
     setupsToAvoid: "",
     stopTradingConditions: "",
+    highImpactEvents: "",
+    earningsToWatch: "",
+    marketThemes: "",
+    bullishCatalysts: "",
+    bearishCatalysts: "",
+    weeklyBias: "Neutral",
+    weeklyNotes: "",
     watchlist: []
   };
 }
@@ -881,6 +888,14 @@ const weeklyPlanFields: { key: keyof WeeklyPlanRecord; label: string; textarea?:
   { key: "stopTradingConditions", label: "What would make me stop trading this week?", textarea: true }
 ];
 
+const weeklyNewsFields: { key: keyof WeeklyPlanRecord; label: string }[] = [
+  { key: "highImpactEvents", label: "High Impact Events" },
+  { key: "earningsToWatch", label: "Earnings To Watch" },
+  { key: "marketThemes", label: "Market Themes" },
+  { key: "bullishCatalysts", label: "Bullish Catalysts" },
+  { key: "bearishCatalysts", label: "Bearish Catalysts" }
+];
+
 function WeeklyPlanPanel({
   accounts,
   selectedAccountId,
@@ -949,22 +964,6 @@ function WeeklyPlanPanel({
           <PlanSummaryItem label="Main setup" value={mainSetup} />
           <PlanSummaryItem label="Max risk" value={weeklyPlan.maxWeeklyRisk || "Not set"} />
           <PlanSummaryItem label="Psychology focus" value={weeklyPlan.psychologyFocus || "Not set"} />
-        </div>
-      </section>
-
-      <section className="panel p-6">
-        <h3 className="text-xl font-semibold">Plan fields</h3>
-        <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {weeklyPlanFields.map((field) => (
-            <div key={field.key} className={field.textarea ? "md:col-span-2" : undefined}>
-              <label className="label">{field.label}</label>
-              {field.textarea ? (
-                <textarea className="field min-h-32" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
-              ) : (
-                <input className="field" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
-              )}
-            </div>
-          ))}
         </div>
       </section>
 
@@ -1063,6 +1062,51 @@ function WeeklyPlanPanel({
             No watchlist assets yet. Add the first asset to build this week&apos;s plan.
           </div>
         )}
+      </section>
+
+      <section className="panel p-6">
+        <div>
+          <h3 className="text-xl font-semibold">Weekly News &amp; Catalysts</h3>
+          <p className="mt-2 text-sm text-slate-400">Track scheduled events, earnings, themes, and directional catalysts for the selected week.</p>
+        </div>
+        <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {weeklyNewsFields.map((field) => (
+            <div key={field.key}>
+              <label className="label">{field.label}</label>
+              <textarea
+                className="field min-h-32"
+                value={String(weeklyPlan[field.key] ?? "")}
+                onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)}
+              />
+            </div>
+          ))}
+          <div>
+            <label className="label">Weekly Bias</label>
+            <select className="field" value={weeklyPlan.weeklyBias} onChange={(event) => onUpdate({ weeklyBias: event.target.value as WeeklyPlanBias })}>
+              {planBiasOptions.map((bias) => <option key={bias} value={bias}>{bias}</option>)}
+            </select>
+          </div>
+          <div className="md:col-span-2 xl:col-span-3">
+            <label className="label">Weekly Notes</label>
+            <textarea className="field min-h-32" value={weeklyPlan.weeklyNotes} onChange={(event) => onUpdate({ weeklyNotes: event.target.value })} />
+          </div>
+        </div>
+      </section>
+
+      <section className="panel p-6">
+        <h3 className="text-xl font-semibold">Trading Plan</h3>
+        <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {weeklyPlanFields.map((field) => (
+            <div key={field.key} className={field.textarea ? "md:col-span-2" : undefined}>
+              <label className="label">{field.label}</label>
+              {field.textarea ? (
+                <textarea className="field min-h-32" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
+              ) : (
+                <input className="field" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
+              )}
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );

@@ -249,6 +249,15 @@ function mapWeeklyPlan(row: Record<string, unknown>): WeeklyPlanRecord {
     allowedSetups: String(row.allowed_setups ?? ""),
     setupsToAvoid: String(row.setups_to_avoid ?? ""),
     stopTradingConditions: String(row.stop_trading_conditions ?? ""),
+    highImpactEvents: String(row.high_impact_events ?? ""),
+    earningsToWatch: String(row.earnings_to_watch ?? ""),
+    marketThemes: String(row.market_themes ?? ""),
+    bullishCatalysts: String(row.bullish_catalysts ?? ""),
+    bearishCatalysts: String(row.bearish_catalysts ?? ""),
+    weeklyBias: row.weekly_bias === "Bullish" || row.weekly_bias === "Bearish" || row.weekly_bias === "Range" || row.weekly_bias === "Neutral"
+      ? row.weekly_bias
+      : "Neutral",
+    weeklyNotes: String(row.weekly_notes ?? ""),
     watchlist: Array.isArray(row.watchlist) ? row.watchlist.map(normalizeWatchlistRow) : []
   };
 }
@@ -301,6 +310,13 @@ export async function saveWeeklyPlanAction(input: SaveWeeklyPlanInput) {
     allowed_setups: input.allowedSetups,
     setups_to_avoid: input.setupsToAvoid,
     stop_trading_conditions: input.stopTradingConditions,
+    high_impact_events: input.highImpactEvents,
+    earnings_to_watch: input.earningsToWatch,
+    market_themes: input.marketThemes,
+    bullish_catalysts: input.bullishCatalysts,
+    bearish_catalysts: input.bearishCatalysts,
+    weekly_bias: input.weeklyBias,
+    weekly_notes: input.weeklyNotes,
     watchlist: input.watchlist
   };
 

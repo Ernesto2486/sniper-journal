@@ -205,10 +205,38 @@ create table if not exists public.weekly_plans (
   allowed_setups text not null default '',
   setups_to_avoid text not null default '',
   stop_trading_conditions text not null default '',
+  high_impact_events text not null default '',
+  earnings_to_watch text not null default '',
+  market_themes text not null default '',
+  bullish_catalysts text not null default '',
+  bearish_catalysts text not null default '',
+  weekly_bias text not null default 'Neutral' check (weekly_bias in ('Bullish', 'Bearish', 'Neutral', 'Range')),
+  weekly_notes text not null default '',
   watchlist jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.weekly_plans add column if not exists high_impact_events text not null default '';
+alter table public.weekly_plans add column if not exists earnings_to_watch text not null default '';
+alter table public.weekly_plans add column if not exists market_themes text not null default '';
+alter table public.weekly_plans add column if not exists bullish_catalysts text not null default '';
+alter table public.weekly_plans add column if not exists bearish_catalysts text not null default '';
+alter table public.weekly_plans add column if not exists weekly_bias text not null default 'Neutral';
+alter table public.weekly_plans add column if not exists weekly_notes text not null default '';
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'weekly_plans_weekly_bias_check'
+  ) then
+    alter table public.weekly_plans
+      add constraint weekly_plans_weekly_bias_check
+      check (weekly_bias in ('Bullish', 'Bearish', 'Neutral', 'Range'));
+  end if;
+end $$;
 
 do $$
 begin
