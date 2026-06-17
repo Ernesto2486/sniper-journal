@@ -69,6 +69,10 @@ export interface TradeRecord {
   preEmotion: string;
   duringEmotion: string;
   postEmotion: string;
+  entryReason: string;
+  exitReason: string;
+  targetReason: string;
+  marketContext: string;
   mistake: string;
   lesson: string;
   disciplineScore: number;

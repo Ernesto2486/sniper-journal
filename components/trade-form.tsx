@@ -35,6 +35,10 @@ function initialFromTrade(trade?: TradeRecord | null, initialDate?: string, init
     preEmotion: trade?.preEmotion ?? "",
     duringEmotion: trade?.duringEmotion ?? "",
     postEmotion: trade?.postEmotion ?? "",
+    entryReason: trade?.entryReason ?? "",
+    exitReason: trade?.exitReason ?? "",
+    targetReason: trade?.targetReason ?? "",
+    marketContext: trade?.marketContext ?? "",
     mistake: trade?.mistake ?? "",
     lesson: trade?.lesson ?? "",
     disciplineScore: String(trade?.disciplineScore ?? 7),
@@ -236,19 +240,37 @@ export function TradeForm({
 
         <div className="grid gap-5 md:grid-cols-2">
           <FormField label="Pre-trade emotion">
-            <textarea className="field min-h-28" name="pre_emotion" value={values.preEmotion} onChange={(event) => setValues({ ...values, preEmotion: event.target.value })} />
+            <textarea className="field min-h-24" name="pre_emotion" value={values.preEmotion} onChange={(event) => setValues({ ...values, preEmotion: event.target.value })} />
           </FormField>
           <FormField label="During-trade emotion">
-            <textarea className="field min-h-28" name="during_emotion" value={values.duringEmotion} onChange={(event) => setValues({ ...values, duringEmotion: event.target.value })} />
+            <textarea className="field min-h-24" name="during_emotion" value={values.duringEmotion} onChange={(event) => setValues({ ...values, duringEmotion: event.target.value })} />
           </FormField>
           <FormField label="Post-trade emotion">
-            <textarea className="field min-h-28" name="post_emotion" value={values.postEmotion} onChange={(event) => setValues({ ...values, postEmotion: event.target.value })} />
+            <textarea className="field min-h-24" name="post_emotion" value={values.postEmotion} onChange={(event) => setValues({ ...values, postEmotion: event.target.value })} />
           </FormField>
           <FormField label="Mistake">
-            <textarea className="field min-h-28" name="mistake" value={values.mistake} onChange={(event) => setValues({ ...values, mistake: event.target.value })} />
+            <textarea className="field min-h-24" name="mistake" value={values.mistake} onChange={(event) => setValues({ ...values, mistake: event.target.value })} />
           </FormField>
+
+          <div className="md:col-span-2">
+            <h4 className="text-lg font-semibold tracking-tight">Trade Reasoning Review</h4>
+            <div className="mt-4 grid gap-5 md:grid-cols-2">
+              <FormField label="Why did I enter this trade?">
+                <textarea className="field min-h-24" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
+              </FormField>
+              <FormField label="Why did I exit this trade? Was it because of my system or emotion?">
+                <textarea className="field min-h-24" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
+              </FormField>
+              <FormField label="Why was my target placed there?">
+                <textarea className="field min-h-24" name="target_reason" value={values.targetReason} onChange={(event) => setValues({ ...values, targetReason: event.target.value })} />
+              </FormField>
+              <FormField label="Market context?">
+                <textarea className="field min-h-24" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
+              </FormField>
+            </div>
+          </div>
           <FormField label="Lesson" className="md:col-span-2">
-            <textarea className="field min-h-28" name="lesson" value={values.lesson} onChange={(event) => setValues({ ...values, lesson: event.target.value })} />
+            <textarea className="field min-h-24" name="lesson" value={values.lesson} onChange={(event) => setValues({ ...values, lesson: event.target.value })} />
           </FormField>
           <FormField label="Notes" className="md:col-span-2">
             <textarea className="field min-h-36" name="notes" value={values.notes} onChange={(event) => setValues({ ...values, notes: event.target.value })} placeholder="Supports markdown-style writing if you want structured notes." />

@@ -42,6 +42,10 @@ create table if not exists public.trades (
   pre_emotion text not null default '',
   during_emotion text not null default '',
   post_emotion text not null default '',
+  entry_reason text,
+  exit_reason text,
+  target_reason text,
+  market_context text,
   mistake text not null default '',
   lesson text not null default '',
   discipline_score integer not null check (discipline_score between 1 and 10),
@@ -53,6 +57,10 @@ create table if not exists public.trades (
 alter table public.trades add column if not exists trading_account_id uuid;
 alter table public.trades add column if not exists option_type text;
 alter table public.trades add column if not exists execution_timeframe text not null default '';
+alter table public.trades add column if not exists entry_reason text;
+alter table public.trades add column if not exists exit_reason text;
+alter table public.trades add column if not exists target_reason text;
+alter table public.trades add column if not exists market_context text;
 
 do $$
 begin
