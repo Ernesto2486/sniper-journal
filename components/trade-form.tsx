@@ -220,57 +220,70 @@ export function TradeForm({
         </div>
       </section>
 
-      <section className="panel grid gap-6 p-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="panel p-6">
         <div>
-          <h3 className="text-xl font-semibold tracking-tight">Psychology tracking</h3>
-          <p className="mt-2 text-sm text-slate-400">This section is intentionally first-class so execution quality is measured alongside P/L.</p>
-          <div className="mt-6 grid gap-3">
-            <BooleanField label="Followed plan" name="followed_plan" checked={values.followedPlan} onToggle={() => setValues({ ...values, followedPlan: !values.followedPlan })} />
-            <BooleanField label="Revenge trade" name="revenge_trade" checked={values.revengeTrade} onToggle={() => setValues({ ...values, revengeTrade: !values.revengeTrade })} />
-            <BooleanField label="FOMO" name="fomo" checked={values.fomo} onToggle={() => setValues({ ...values, fomo: !values.fomo })} />
-            <BooleanField label="Overtrading" name="overtrading" checked={values.overtrading} onToggle={() => setValues({ ...values, overtrading: !values.overtrading })} />
-            <BooleanField label="Respected stop loss" name="respect_stop_loss" checked={values.respectStopLoss} onToggle={() => setValues({ ...values, respectStopLoss: !values.respectStopLoss })} />
-          </div>
-          <div className="mt-5">
-            <label className="label">Discipline Score</label>
-            <input className="field" type="range" name="discipline_score" min="1" max="10" value={values.disciplineScore} onChange={(event) => setValues({ ...values, disciplineScore: event.target.value })} />
-            <p className="mt-2 text-sm text-slate-300">{values.disciplineScore}/10</p>
-          </div>
+          <h3 className="text-xl font-semibold tracking-tight">Trading Psychology</h3>
+          <p className="mt-2 text-sm text-slate-400">Track both your trading behaviors and your emotional state throughout the trade.</p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <FormField label="Pre-trade emotion">
-            <textarea className="field min-h-24" name="pre_emotion" value={values.preEmotion} onChange={(event) => setValues({ ...values, preEmotion: event.target.value })} />
-          </FormField>
-          <FormField label="During-trade emotion">
-            <textarea className="field min-h-24" name="during_emotion" value={values.duringEmotion} onChange={(event) => setValues({ ...values, duringEmotion: event.target.value })} />
-          </FormField>
-          <FormField label="Post-trade emotion">
-            <textarea className="field min-h-24" name="post_emotion" value={values.postEmotion} onChange={(event) => setValues({ ...values, postEmotion: event.target.value })} />
-          </FormField>
-          <FormField label="Mistake">
-            <textarea className="field min-h-24" name="mistake" value={values.mistake} onChange={(event) => setValues({ ...values, mistake: event.target.value })} />
-          </FormField>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <h4 className="text-lg font-semibold tracking-tight">Trading Behaviors</h4>
+            <div className="mt-5 grid gap-3">
+              <BooleanField label="Followed plan" name="followed_plan" checked={values.followedPlan} onToggle={() => setValues({ ...values, followedPlan: !values.followedPlan })} />
+              <BooleanField label="Revenge trade" name="revenge_trade" checked={values.revengeTrade} onToggle={() => setValues({ ...values, revengeTrade: !values.revengeTrade })} />
+              <BooleanField label="FOMO" name="fomo" checked={values.fomo} onToggle={() => setValues({ ...values, fomo: !values.fomo })} />
+              <BooleanField label="Overtrading" name="overtrading" checked={values.overtrading} onToggle={() => setValues({ ...values, overtrading: !values.overtrading })} />
+              <BooleanField label="Respected stop loss" name="respect_stop_loss" checked={values.respectStopLoss} onToggle={() => setValues({ ...values, respectStopLoss: !values.respectStopLoss })} />
+            </div>
+            <div className="mt-6">
+              <label className="label">Discipline Score</label>
+              <input className="field" type="range" name="discipline_score" min="1" max="10" value={values.disciplineScore} onChange={(event) => setValues({ ...values, disciplineScore: event.target.value })} />
+              <p className="mt-2 text-sm text-slate-300">{values.disciplineScore}/10</p>
+            </div>
+          </div>
 
-          <div className="md:col-span-2">
-            <h4 className="text-lg font-semibold tracking-tight">Trade Thesis</h4>
-            <input type="hidden" name="target_reason" value={values.targetReason} />
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
-              <FormField label="Why did I enter this trade?">
-                <textarea className="field min-h-32" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <h4 className="text-lg font-semibold tracking-tight">Emotional Journal</h4>
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
+              <FormField label="Pre-trade emotion">
+                <textarea className="field min-h-28" name="pre_emotion" value={values.preEmotion} onChange={(event) => setValues({ ...values, preEmotion: event.target.value })} />
               </FormField>
-              <FormField label="Why did I exit this trade? Was it because of my system or emotion?">
-                <textarea className="field min-h-32" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
+              <FormField label="During-trade emotion">
+                <textarea className="field min-h-28" name="during_emotion" value={values.duringEmotion} onChange={(event) => setValues({ ...values, duringEmotion: event.target.value })} />
               </FormField>
-              <FormField label="Market Context" className="lg:col-span-2">
-                <textarea className="field min-h-36" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
+              <FormField label="Post-trade emotion">
+                <textarea className="field min-h-28" name="post_emotion" value={values.postEmotion} onChange={(event) => setValues({ ...values, postEmotion: event.target.value })} />
+              </FormField>
+              <FormField label="Mistake">
+                <textarea className="field min-h-28" name="mistake" value={values.mistake} onChange={(event) => setValues({ ...values, mistake: event.target.value })} />
               </FormField>
             </div>
           </div>
-          <FormField label="Lesson" className="md:col-span-2">
+        </div>
+
+        <div className="mt-10">
+          <h4 className="text-lg font-semibold tracking-tight">Trade Thesis</h4>
+          <p className="mt-2 text-sm text-slate-400">Document the reasoning behind your trade so future reviews focus on process, not just results.</p>
+          <input type="hidden" name="target_reason" value={values.targetReason} />
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <FormField label="Why did I enter this trade?">
+              <textarea className="field min-h-32" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
+            </FormField>
+            <FormField label="Why did I exit this trade? Was it because of my system or emotion?">
+              <textarea className="field min-h-32" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
+            </FormField>
+            <FormField label="Market Context" className="lg:col-span-2">
+              <textarea className="field min-h-36" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
+            </FormField>
+          </div>
+        </div>
+
+        <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <FormField label="Lesson">
             <textarea className="field min-h-24" name="lesson" value={values.lesson} onChange={(event) => setValues({ ...values, lesson: event.target.value })} />
           </FormField>
-          <FormField label="Notes" className="md:col-span-2">
+          <FormField label="Notes">
             <textarea className="field min-h-36" name="notes" value={values.notes} onChange={(event) => setValues({ ...values, notes: event.target.value })} placeholder="Supports markdown-style writing if you want structured notes." />
           </FormField>
         </div>
