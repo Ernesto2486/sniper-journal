@@ -253,19 +253,17 @@ export function TradeForm({
           </FormField>
 
           <div className="md:col-span-2">
-            <h4 className="text-lg font-semibold tracking-tight">Trade Reasoning Review</h4>
-            <div className="mt-4 grid gap-5 md:grid-cols-2">
+            <h4 className="text-lg font-semibold tracking-tight">Trade Thesis</h4>
+            <input type="hidden" name="target_reason" value={values.targetReason} />
+            <div className="mt-4 grid gap-5 lg:grid-cols-2">
               <FormField label="Why did I enter this trade?">
-                <textarea className="field min-h-24" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
+                <textarea className="field min-h-32" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
               </FormField>
               <FormField label="Why did I exit this trade? Was it because of my system or emotion?">
-                <textarea className="field min-h-24" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
+                <textarea className="field min-h-32" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
               </FormField>
-              <FormField label="Why was my target placed there?">
-                <textarea className="field min-h-24" name="target_reason" value={values.targetReason} onChange={(event) => setValues({ ...values, targetReason: event.target.value })} />
-              </FormField>
-              <FormField label="Market context?">
-                <textarea className="field min-h-24" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
+              <FormField label="Market Context" className="lg:col-span-2">
+                <textarea className="field min-h-36" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
               </FormField>
             </div>
           </div>
