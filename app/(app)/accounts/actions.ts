@@ -8,12 +8,14 @@ import { createClient } from "@/lib/supabase/server";
 import { toBoolean, toNumber, toOptionalString, toStringValue } from "@/lib/utils";
 
 function accountPayload(formData: FormData) {
+  const startingBalance = toNumber(formData.get("starting_balance"));
+
   return {
     account_name: toStringValue(formData.get("account_name")),
     broker: toOptionalString(formData.get("broker")),
     account_type: toOptionalString(formData.get("account_type")),
-    starting_balance: toNumber(formData.get("starting_balance")),
-    current_balance: toNumber(formData.get("current_balance")),
+    starting_balance: startingBalance,
+    current_balance: startingBalance,
     is_active: toBoolean(formData.get("is_active"))
   };
 }

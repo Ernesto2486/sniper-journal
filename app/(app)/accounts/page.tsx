@@ -2,7 +2,18 @@ import { Archive, Plus } from "lucide-react";
 import { archiveAccountAction, createAccountAction, updateAccountAction } from "@/app/(app)/accounts/actions";
 import { getDashboardData } from "@/lib/data";
 import { formatCurrency } from "@/lib/utils";
-import type { TradingAccount } from "@/lib/types";
+import type { TradeRecord, TradingAccount } from "@/lib/types";
+
+function accountBalance(account: TradingAccount, trades: TradeRecord[]) {
+  const netChange = trades
+    .filter((trade) => trade.tradingAccountId === account.id)
+    .reduce((sum, trade) => sum + trade.resultUsd, 0);
+
+  return {
+    netChange,
+    currentBalance: account.startingBalance + netChange
+  };
+}
 
 export default async function AccountsPage({
   searchParams
@@ -10,7 +21,7 @@ export default async function AccountsPage({
   searchParams: Promise<{ error?: string; message?: string }>;
 }) {
   const params = await searchParams;
-  const { accounts, auth } = await getDashboardData();
+  const { accounts, trades, auth } = await getDashboardData();
   const activeAccounts = accounts.filter((account) => account.isActive);
   const archivedAccounts = accounts.filter((account) => !account.isActive);
 
@@ -45,6 +56,7 @@ export default async function AccountsPage({
         {accounts.map((account) => {
           const updateAction = updateAccountAction.bind(null, account.id);
           const archiveAction = archiveAccountAction.bind(null, account.id);
+          const balance = accountBalance(account, trades);
 
           return (
             <article key={account.id} className={`panel p-6 ${account.isActive ? "" : "opacity-70"}`}>
@@ -56,7 +68,7 @@ export default async function AccountsPage({
                 </div>
                 <div className="text-right">
                   <p className="label">Balance</p>
-                  <p className="text-2xl font-semibold text-emerald-200">{formatCurrency(account.currentBalance)}</p>
+                  <p className="text-2xl font-semibold text-emerald-200">{formatCurrency(balance.currentBalance)}</p>
                 </div>
               </div>
 
@@ -67,14 +79,14 @@ export default async function AccountsPage({
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <p className="label">Net change</p>
-                  <p className={`text-lg font-semibold ${account.currentBalance - account.startingBalance >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                    {formatCurrency(account.currentBalance - account.startingBalance)}
+                  <p className={`text-lg font-semibold ${balance.netChange >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                    {formatCurrency(balance.netChange)}
                   </p>
                 </div>
               </div>
 
               <div className="mt-6 border-t border-white/10 pt-5">
-                <AccountForm account={account} action={updateAction} disabled={auth.isDemo} />
+                <AccountForm account={account} action={updateAction} disabled={auth.isDemo} calculatedCurrentBalance={balance.currentBalance} calculatedNetChange={balance.netChange} />
               </div>
 
               {account.isActive ? (
@@ -96,11 +108,15 @@ export default async function AccountsPage({
 function AccountForm({
   account,
   action,
-  disabled
+  disabled,
+  calculatedCurrentBalance = account?.startingBalance ?? 0,
+  calculatedNetChange = 0
 }: {
   account?: TradingAccount;
   action: (formData: FormData) => void | Promise<void>;
   disabled: boolean;
+  calculatedCurrentBalance?: number;
+  calculatedNetChange?: number;
 }) {
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
@@ -122,7 +138,11 @@ function AccountForm({
       </div>
       <div>
         <label className="label">Current balance</label>
-        <input className="field" type="number" step="0.01" name="current_balance" defaultValue={account?.currentBalance ?? 0} />
+        <input className="field" value={formatCurrency(calculatedCurrentBalance)} readOnly />
+      </div>
+      <div>
+        <label className="label">Net change</label>
+        <input className={`field ${calculatedNetChange >= 0 ? "text-emerald-300" : "text-rose-300"}`} value={formatCurrency(calculatedNetChange)} readOnly />
       </div>
       <label className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-200 xl:col-span-2">
         <span>Active</span>
