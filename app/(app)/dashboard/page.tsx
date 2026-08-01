@@ -12,7 +12,7 @@ import { applyTradeFilters, buildDashboardAnalytics } from "@/lib/analytics";
 import { getDashboardData } from "@/lib/data";
 import { addDaysToDateKey, addMonthsToDateKey, monthStartKey, quarterStartKey, yearStartKey, zonedDateKey, zonedHour, zonedLongDate } from "@/lib/timezone";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
-import type { EquityPoint, PerformancePoint, TradeRecord } from "@/lib/types";
+import type { EquityPoint, PerformancePoint, TradeRecord, TradingAccount } from "@/lib/types";
 
 type DateRangeKey = "all" | "30d" | "90d" | "mtd" | "qtd" | "ytd" | "12mo" | "custom";
 
@@ -236,6 +236,45 @@ function buildSymbolPerformance(trades: TradeRecord[]) {
     }))
     .sort((left, right) => right.pnl - left.pnl);
 }
+
+function buildAccountBalanceSummary({
+  accounts,
+  trades,
+  selectedAccount
+}: {
+  accounts: TradingAccount[];
+  trades: TradeRecord[];
+  selectedAccount: string;
+}) {
+  const scopedAccounts = selectedAccount === "all"
+    ? accounts.filter((account) => account.isActive)
+    : accounts.filter((account) => account.id === selectedAccount);
+  const accountIds = new Set(scopedAccounts.map((account) => account.id));
+  const startingBalance = scopedAccounts.reduce((sum, account) => sum + account.startingBalance, 0);
+  const scopedTrades = selectedAccount === "all"
+    ? trades.filter((trade) => trade.tradingAccountId ? accountIds.has(trade.tradingAccountId) : false)
+    : trades;
+  const netPnl = scopedTrades.reduce((sum, trade) => sum + trade.resultUsd, 0);
+  const currentBalance = startingBalance + netPnl;
+  let runningBalance = startingBalance;
+  let peakBalance = startingBalance;
+  let balanceDrawdown = 0;
+
+  for (const trade of scopedTrades) {
+    runningBalance += trade.resultUsd;
+    peakBalance = Math.max(peakBalance, runningBalance);
+    balanceDrawdown = Math.max(balanceDrawdown, peakBalance - runningBalance);
+  }
+
+  return {
+    hasStartingBalance: startingBalance > 0,
+    startingBalance,
+    currentBalance,
+    growthPercent: startingBalance > 0 ? (netPnl / startingBalance) * 100 : null,
+    peakBalance,
+    balanceDrawdown
+  };
+}
 export default async function DashboardPage({
   searchParams
 }: {
@@ -280,6 +319,7 @@ export default async function DashboardPage({
   const equityDrawdown = buildEquityDrawdown(analytics.equityCurve);
   const periodPerformance = groupTradesByPeriod(filteredTrades);
   const symbolPerformance = buildSymbolPerformance(filteredTrades);
+  const balanceSummary = buildAccountBalanceSummary({ accounts, trades: filteredTrades, selectedAccount });
   const bestSetup = analytics.setupStats[0] ?? null;
   const worstSetup = analytics.setupStats.length
     ? [...analytics.setupStats].sort((left, right) => left.pnl - right.pnl)[0]
@@ -353,6 +393,26 @@ export default async function DashboardPage({
           <div className="rounded-3xl border border-rose-300/15 bg-rose-400/10 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rose-200">Worst timeframe</p>
             <p className="mt-3 text-2xl font-semibold text-rose-100">{summary.worstTimeframe}</p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-3xl border border-white/10 bg-slate-950/50 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Account Balance</p>
+              <p className="mt-2 text-sm text-slate-500">Starting balance plus realized P/L for the selected account and date range.</p>
+            </div>
+            {!balanceSummary.hasStartingBalance ? (
+              <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-semibold text-amber-100">
+                Starting balance required
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <BalanceMetric label="Starting Balance" value={balanceSummary.hasStartingBalance ? formatCurrency(balanceSummary.startingBalance) : "Required"} />
+            <BalanceMetric label="Current Balance" value={balanceSummary.hasStartingBalance ? formatCurrency(balanceSummary.currentBalance) : "Required"} tone={balanceSummary.currentBalance >= balanceSummary.startingBalance ? "profit" : "loss"} />
+            <BalanceMetric label="Account Growth" value={balanceSummary.growthPercent === null ? "N/A" : `${balanceSummary.growthPercent.toFixed(2)}%`} tone={balanceSummary.growthPercent === null ? "neutral" : balanceSummary.growthPercent >= 0 ? "profit" : "loss"} />
+            <BalanceMetric label="Peak Balance" value={balanceSummary.hasStartingBalance ? formatCurrency(balanceSummary.peakBalance) : "Required"} />
+            <BalanceMetric label="Balance Drawdown" value={balanceSummary.hasStartingBalance ? formatCurrency(balanceSummary.balanceDrawdown) : "Required"} tone={balanceSummary.balanceDrawdown > 0 ? "loss" : "neutral"} />
           </div>
         </div>
       </section>
@@ -536,6 +596,25 @@ function CompactSetupSummary({
           {formatCurrency(setup?.pnl ?? 0)}
         </span>
       </div>
+    </div>
+  );
+}
+
+function BalanceMetric({
+  label,
+  value,
+  tone = "neutral"
+}: {
+  label: string;
+  value: string;
+  tone?: "profit" | "loss" | "neutral";
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
+      <p className={cn("mt-2 text-lg font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>
+        {value}
+      </p>
     </div>
   );
 }
