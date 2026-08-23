@@ -10,20 +10,85 @@ type SaveJournalInput = Omit<DailyJournalRecord, "id" | "userId">;
 type SaveWeeklyReviewInput = Omit<WeeklyReviewRecord, "id" | "userId">;
 type SaveWeeklyPlanInput = Omit<WeeklyPlanRecord, "id" | "userId">;
 
+function normalizeDailyBias(value: unknown): DailyJournalWatchlistRow["bias"] {
+  return value === "Bullish" || value === "Bearish" || value === "Range" || value === "Neutral" ? value : "Neutral";
+}
+
+function normalizeDailyFlow(value: unknown): DailyJournalWatchlistRow["fourHourFlow"] {
+  return value === "Bullish" || value === "Bearish" || value === "Range" || value === "Transition" ? value : "Range";
+}
+
+function normalizeEmaCloud(value: unknown): DailyJournalWatchlistRow["priceVsEmaCloud"] {
+  return value === "Above" || value === "Below" || value === "Inside" ? value : "Inside";
+}
+
+function normalizeDailyChecklist(value: unknown): DailyJournalWatchlistRow["callChecklist"] {
+  const item = typeof value === "object" && value !== null ? value as Partial<DailyJournalWatchlistRow["callChecklist"]> : {};
+  return {
+    contextPermits: Boolean(item.contextPermits),
+    levelTested: Boolean(item.levelTested),
+    levelReclaimed: Boolean(item.levelReclaimed),
+    lowVolumeRetest: Boolean(item.lowVolumeRetest),
+    confirmationCandle: Boolean(item.confirmationCandle),
+    emaCloudAligned: Boolean(item.emaCloudAligned),
+    entryTrigger: Boolean(item.entryTrigger),
+    twoRAvailable: Boolean(item.twoRAvailable)
+  };
+}
+
 function normalizeDailyWatchlistRow(row: unknown): DailyJournalWatchlistRow {
   const item = typeof row === "object" && row !== null ? row as Partial<DailyJournalWatchlistRow> : {};
+  const legacyRiskPlan = String(item.riskPlan ?? "");
+  const legacyTriggerPlan = String(item.triggerEntryPlan ?? "");
+  const legacyInvalidation = String(item.invalidationLevel ?? "");
+  const legacyNotes = String(item.notes ?? "");
+  const legacyAdditionalNotes = String(item.additionalNotes ?? "");
+
   return {
     id: String(item.id || crypto.randomUUID()),
     symbol: String(item.symbol ?? ""),
-    bias: item.bias === "Bullish" || item.bias === "Bearish" || item.bias === "Range" || item.bias === "Neutral" ? item.bias : "Neutral",
+    bias: normalizeDailyBias(item.bias),
     keyLevels: String(item.keyLevels ?? ""),
     mainSetup: String(item.mainSetup ?? ""),
-    riskPlan: String(item.riskPlan ?? ""),
-    triggerEntryPlan: String(item.triggerEntryPlan ?? ""),
     chartLink: String(item.chartLink ?? ""),
-    invalidationLevel: String(item.invalidationLevel ?? ""),
-    notes: String(item.notes ?? ""),
-    additionalNotes: String(item.additionalNotes ?? "")
+    fourHourFlow: normalizeDailyFlow(item.fourHourFlow),
+    oneHourStructure: normalizeDailyFlow(item.oneHourStructure),
+    priceVsEmaCloud: normalizeEmaCloud(item.priceVsEmaCloud),
+    pdh: String(item.pdh ?? ""),
+    pdl: String(item.pdl ?? ""),
+    dailyOpen: String(item.dailyOpen ?? ""),
+    premarketHigh: String(item.premarketHigh ?? ""),
+    premarketLow: String(item.premarketLow ?? ""),
+    relevantSupport: String(item.relevantSupport ?? ""),
+    relevantResistance: String(item.relevantResistance ?? ""),
+    contextNotes: String(item.contextNotes ?? legacyNotes),
+    callSupportReclaimLevel: String(item.callSupportReclaimLevel ?? ""),
+    callEntryTrigger: String(item.callEntryTrigger ?? legacyTriggerPlan),
+    callFirstResistanceTarget: String(item.callFirstResistanceTarget ?? ""),
+    callTechnicalInvalidation: String(item.callTechnicalInvalidation ?? legacyInvalidation),
+    callPlanNotes: String(item.callPlanNotes ?? ""),
+    callEntryPrice: String(item.callEntryPrice ?? ""),
+    callStopPrice: String(item.callStopPrice ?? ""),
+    callFirstTargetPrice: String(item.callFirstTargetPrice ?? ""),
+    callChecklist: normalizeDailyChecklist(item.callChecklist),
+    putResistanceRejectionLevel: String(item.putResistanceRejectionLevel ?? ""),
+    putEntryTrigger: String(item.putEntryTrigger ?? legacyTriggerPlan),
+    putFirstSupportTarget: String(item.putFirstSupportTarget ?? ""),
+    putTechnicalInvalidation: String(item.putTechnicalInvalidation ?? legacyInvalidation),
+    putPlanNotes: String(item.putPlanNotes ?? ""),
+    putEntryPrice: String(item.putEntryPrice ?? ""),
+    putStopPrice: String(item.putStopPrice ?? ""),
+    putFirstTargetPrice: String(item.putFirstTargetPrice ?? ""),
+    putChecklist: normalizeDailyChecklist(item.putChecklist),
+    maximumRisk: String(item.maximumRisk ?? legacyRiskPlan),
+    maximumTrades: String(item.maximumTrades ?? "3"),
+    stopAfterConsecutiveLosses: String(item.stopAfterConsecutiveLosses ?? "2"),
+    minimumRr: String(item.minimumRr ?? "2.0"),
+    riskPlan: legacyRiskPlan,
+    triggerEntryPlan: legacyTriggerPlan,
+    invalidationLevel: legacyInvalidation,
+    notes: legacyNotes,
+    additionalNotes: legacyAdditionalNotes
   };
 }
 

@@ -97,15 +97,62 @@ export type DailyJournalAttachment = {
   url: string;
 };
 
+export type DailyTradePlanFlow = "Bullish" | "Bearish" | "Range" | "Transition";
+export type DailyTradePlanEmaCloud = "Above" | "Below" | "Inside";
+
+export type DailyTradePlanChecklist = {
+  contextPermits: boolean;
+  levelTested: boolean;
+  levelReclaimed: boolean;
+  lowVolumeRetest: boolean;
+  confirmationCandle: boolean;
+  emaCloudAligned: boolean;
+  entryTrigger: boolean;
+  twoRAvailable: boolean;
+};
+
 export type DailyJournalWatchlistRow = {
   id: string;
   symbol: string;
   bias: WeeklyPlanBias;
   keyLevels: string;
   mainSetup: string;
+  chartLink: string;
+  fourHourFlow: DailyTradePlanFlow;
+  oneHourStructure: DailyTradePlanFlow;
+  priceVsEmaCloud: DailyTradePlanEmaCloud;
+  pdh: string;
+  pdl: string;
+  dailyOpen: string;
+  premarketHigh: string;
+  premarketLow: string;
+  relevantSupport: string;
+  relevantResistance: string;
+  contextNotes: string;
+  callSupportReclaimLevel: string;
+  callEntryTrigger: string;
+  callFirstResistanceTarget: string;
+  callTechnicalInvalidation: string;
+  callPlanNotes: string;
+  callEntryPrice: string;
+  callStopPrice: string;
+  callFirstTargetPrice: string;
+  callChecklist: DailyTradePlanChecklist;
+  putResistanceRejectionLevel: string;
+  putEntryTrigger: string;
+  putFirstSupportTarget: string;
+  putTechnicalInvalidation: string;
+  putPlanNotes: string;
+  putEntryPrice: string;
+  putStopPrice: string;
+  putFirstTargetPrice: string;
+  putChecklist: DailyTradePlanChecklist;
+  maximumRisk: string;
+  maximumTrades: string;
+  stopAfterConsecutiveLosses: string;
+  minimumRr: string;
   riskPlan: string;
   triggerEntryPlan: string;
-  chartLink: string;
   invalidationLevel: string;
   notes: string;
   additionalNotes: string;

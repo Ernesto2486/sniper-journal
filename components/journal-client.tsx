@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, parseISO, startOfMonth, startOfWeek, subMonths, subWeeks } from "date-fns";
 import { AlertTriangle, ChevronDown, Save } from "lucide-react";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { loadJournalAction, loadWeeklyPlanAction, loadWeeklyReviewAction, saveJournalAction, saveWeeklyPlanAction, saveWeeklyReviewAction } from "@/app/(app)/journal/actions";
 import { TradeTable } from "@/components/trade-table";
 import { browserDateKey } from "@/lib/timezone";
@@ -73,6 +73,19 @@ function emptyWeeklyPlan(weekStartDate: string, accountId: string | null): Weekl
   };
 }
 
+function emptyDailyChecklist() {
+  return {
+    contextPermits: false,
+    levelTested: false,
+    levelReclaimed: false,
+    lowVolumeRetest: false,
+    confirmationCandle: false,
+    emaCloudAligned: false,
+    entryTrigger: false,
+    twoRAvailable: false
+  };
+}
+
 function emptyDailyWatchlistRow(): DailyJournalWatchlistRow {
   return {
     id: crypto.randomUUID(),
@@ -80,9 +93,42 @@ function emptyDailyWatchlistRow(): DailyJournalWatchlistRow {
     bias: "Neutral",
     keyLevels: "",
     mainSetup: "",
+    chartLink: "",
+    fourHourFlow: "Range",
+    oneHourStructure: "Range",
+    priceVsEmaCloud: "Inside",
+    pdh: "",
+    pdl: "",
+    dailyOpen: "",
+    premarketHigh: "",
+    premarketLow: "",
+    relevantSupport: "",
+    relevantResistance: "",
+    contextNotes: "",
+    callSupportReclaimLevel: "",
+    callEntryTrigger: "",
+    callFirstResistanceTarget: "",
+    callTechnicalInvalidation: "",
+    callPlanNotes: "",
+    callEntryPrice: "",
+    callStopPrice: "",
+    callFirstTargetPrice: "",
+    callChecklist: emptyDailyChecklist(),
+    putResistanceRejectionLevel: "",
+    putEntryTrigger: "",
+    putFirstSupportTarget: "",
+    putTechnicalInvalidation: "",
+    putPlanNotes: "",
+    putEntryPrice: "",
+    putStopPrice: "",
+    putFirstTargetPrice: "",
+    putChecklist: emptyDailyChecklist(),
+    maximumRisk: "",
+    maximumTrades: "3",
+    stopAfterConsecutiveLosses: "2",
+    minimumRr: "2.0",
     riskPlan: "",
     triggerEntryPlan: "",
-    chartLink: "",
     invalidationLevel: "",
     notes: "",
     additionalNotes: ""
@@ -617,6 +663,137 @@ export function JournalClient({
   );
 }
 
+const dailyFlowOptions = ["Bullish", "Bearish", "Range", "Transition"] as const;
+const emaCloudOptions = ["Above", "Below", "Inside"] as const;
+const callChecklistItems = [
+  ["contextPermits", "4H/1H context permits CALL"],
+  ["levelTested", "Relevant support or PDH was tested"],
+  ["levelReclaimed", "Price reclaimed the level with a candle close"],
+  ["lowVolumeRetest", "Pullback/test occurred with lower volume"],
+  ["confirmationCandle", "Valid bullish confirmation candle closed"],
+  ["emaCloudAligned", "Price is above or recovering the EMA cloud"],
+  ["entryTrigger", "Entry occurs only above the confirmation candle high"],
+  ["twoRAvailable", "There is at least 2R to the first resistance/obstacle"]
+] as const;
+const putChecklistItems = [
+  ["contextPermits", "4H/1H context permits PUT"],
+  ["levelTested", "Relevant resistance was rejected"],
+  ["levelReclaimed", "Price closed back below the level"],
+  ["lowVolumeRetest", "Pullback/retest occurred with lower volume"],
+  ["confirmationCandle", "Valid bearish confirmation candle closed"],
+  ["emaCloudAligned", "Price is below or losing the EMA cloud"],
+  ["entryTrigger", "Entry occurs only below the confirmation candle low"],
+  ["twoRAvailable", "There is at least 2R to the first support/obstacle"]
+] as const;
+
+type DailyScenarioKind = "call" | "put";
+type DailyScenarioStatus = "PLANNING" | "READY" | "VALID CALL" | "VALID PUT" | "NO TRADE";
+
+function parsePlanNumber(value: string) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function calculateScenarioR(row: DailyJournalWatchlistRow, kind: DailyScenarioKind) {
+  const entry = parsePlanNumber(kind === "call" ? row.callEntryPrice : row.putEntryPrice);
+  const stop = parsePlanNumber(kind === "call" ? row.callStopPrice : row.putStopPrice);
+  const target = parsePlanNumber(kind === "call" ? row.callFirstTargetPrice : row.putFirstTargetPrice);
+  const hasAnyValue = kind === "call"
+    ? Boolean(row.callEntryPrice || row.callStopPrice || row.callFirstTargetPrice)
+    : Boolean(row.putEntryPrice || row.putStopPrice || row.putFirstTargetPrice);
+
+  if (!hasAnyValue) {
+    return { complete: false, valid: false, risk: 0, reward: 0, multiple: 0, message: "Add prices to calculate R." };
+  }
+
+  if (entry === null || stop === null || target === null) {
+    return { complete: false, valid: false, risk: 0, reward: 0, multiple: 0, message: "Complete entry, stop and target." };
+  }
+
+  const risk = kind === "call" ? entry - stop : stop - entry;
+  const reward = kind === "call" ? target - entry : entry - target;
+
+  if (risk <= 0 || reward <= 0) {
+    return { complete: true, valid: false, risk, reward, multiple: 0, message: "NO TRADE - invalid risk/reward values." };
+  }
+
+  const multiple = reward / risk;
+  return {
+    complete: true,
+    valid: true,
+    risk,
+    reward,
+    multiple,
+    message: multiple >= 2 ? "2R PASS" : "NO TRADE - LESS THAN 2R"
+  };
+}
+
+function getScenarioFields(row: DailyJournalWatchlistRow, kind: DailyScenarioKind) {
+  return kind === "call"
+    ? [
+        [row.callSupportReclaimLevel, "Support / Reclaim Level"],
+        [row.callEntryTrigger, "Entry Trigger"],
+        [row.callFirstResistanceTarget, "First Resistance / Target"],
+        [row.callTechnicalInvalidation, "Technical Invalidation"]
+      ]
+    : [
+        [row.putResistanceRejectionLevel, "Resistance / Rejection Level"],
+        [row.putEntryTrigger, "Entry Trigger"],
+        [row.putFirstSupportTarget, "First Support / Target"],
+        [row.putTechnicalInvalidation, "Technical Invalidation"]
+      ];
+}
+
+function assessScenario(row: DailyJournalWatchlistRow, kind: DailyScenarioKind): { status: DailyScenarioStatus; detail: string } {
+  const checklist = kind === "call" ? row.callChecklist : row.putChecklist;
+  const labels = kind === "call" ? callChecklistItems : putChecklistItems;
+  const missingField = getScenarioFields(row, kind).find(([value]) => !String(value).trim())?.[1];
+  const rData = calculateScenarioR(row, kind);
+
+  if (missingField) {
+    return { status: "PLANNING", detail: "Missing " + missingField + "." };
+  }
+
+  if (!checklist.contextPermits) {
+    return { status: "NO TRADE", detail: "Blocking rule: " + (kind === "call" ? "4H/1H context permits CALL." : "4H/1H context permits PUT.") };
+  }
+
+  if (rData.complete && !rData.valid) {
+    return { status: "NO TRADE", detail: "Blocking rule: invalid risk/reward values." };
+  }
+
+  if (rData.complete && rData.valid && rData.multiple < 2) {
+    return { status: "NO TRADE", detail: "Blocking rule: less than 2R to the first obstacle." };
+  }
+
+  if (!checklist.twoRAvailable) {
+    const rule = labels.find(([key]) => key === "twoRAvailable")?.[1] ?? "2R condition";
+    return { status: "NO TRADE", detail: "Blocking rule: " + rule + "." };
+  }
+
+  const setupKeys = ["contextPermits", "levelTested", "levelReclaimed", "lowVolumeRetest", "confirmationCandle", "emaCloudAligned", "twoRAvailable"] as const;
+  const missingSetupKey = setupKeys.find((key) => !checklist[key]);
+
+  if (missingSetupKey) {
+    const missing = labels.find(([key]) => key === missingSetupKey)?.[1] ?? "setup condition";
+    return { status: "PLANNING", detail: "Missing " + missing + "." };
+  }
+
+  if (!checklist.entryTrigger) {
+    return { status: "READY", detail: "Setup is ready. Wait for the manual entry-trigger condition." };
+  }
+
+  return { status: kind === "call" ? "VALID CALL" : "VALID PUT", detail: "All required planning conditions are checked manually." };
+}
+
+function scenarioStatusClass(status: DailyScenarioStatus) {
+  if (status === "VALID CALL") return "border-emerald-300/40 bg-emerald-400/15 text-emerald-100";
+  if (status === "VALID PUT") return "border-rose-300/40 bg-rose-400/15 text-rose-100";
+  if (status === "READY") return "border-amber-300/40 bg-amber-400/15 text-amber-100";
+  if (status === "NO TRADE") return "border-rose-300/40 bg-rose-400/10 text-rose-100";
+  return "border-white/10 bg-white/[0.05] text-slate-200";
+}
+
 function DailyWatchlistSection({
   watchlist,
   onAddRow,
@@ -646,8 +823,8 @@ function DailyWatchlistSection({
     <section className="panel p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold">Daily Watchlist</h3>
-          <p className="mt-2 text-sm text-slate-400">Assets, bias, levels, and trigger plans for the selected journal day.</p>
+          <h3 className="text-xl font-semibold">Daily Trade Plan</h3>
+          <p className="mt-2 text-sm text-slate-400">Plan multiple assets with manual CALL/PUT validation before the trade is live.</p>
         </div>
         <button type="button" className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950" onClick={onAddRow}>+ Add Asset</button>
       </div>
@@ -656,9 +833,12 @@ function DailyWatchlistSection({
         <div className="mt-5 space-y-3">
           {watchlist.map((row) => {
             const isExpanded = expandedRows.has(row.id);
+            const callStatus = assessScenario(row, "call");
+            const putStatus = assessScenario(row, "put");
+
             return (
               <div key={row.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-400/25">
-                <div className="grid gap-3 lg:grid-cols-[1fr_160px_1.4fr_1fr_auto] lg:items-start">
+                <div className="grid gap-3 xl:grid-cols-[1fr_150px_1.35fr_1fr_1fr_auto] xl:items-start">
                   <div>
                     <label className="label">Asset / Symbol</label>
                     <input className="field" value={row.symbol} onChange={(event) => onUpdateRow(row.id, { symbol: event.target.value })} />
@@ -677,7 +857,12 @@ function DailyWatchlistSection({
                     <label className="label">Main Setup</label>
                     <input className="field" value={row.mainSetup} onChange={(event) => onUpdateRow(row.id, { mainSetup: event.target.value })} />
                   </div>
-                  <div className="flex flex-wrap gap-2 lg:pt-8">
+                  <div>
+                    <label className="label">TradingView Link</label>
+                    <input className="field" value={row.chartLink} onChange={(event) => onUpdateRow(row.id, { chartLink: event.target.value })} />
+                    {row.chartLink ? <a className="mt-2 block text-xs font-semibold text-emerald-300" href={row.chartLink} target="_blank" rel="noreferrer">Open TradingView</a> : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2 xl:pt-8">
                     <button
                       type="button"
                       className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
@@ -691,36 +876,85 @@ function DailyWatchlistSection({
                   </div>
                 </div>
 
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <ScenarioStatusPill label="CALL" status={callStatus.status} detail={callStatus.detail} />
+                  <ScenarioStatusPill label="PUT" status={putStatus.status} detail={putStatus.detail} />
+                </div>
+
                 <div className={cn("grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out", isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
                   <div className="min-h-0">
-                    <div className="mt-4 rounded-3xl border border-white/10 bg-slate-950/30 p-4">
-                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <div>
-                          <label className="label">Risk Plan</label>
-                          <textarea className="field min-h-28" value={row.riskPlan} onChange={(event) => onUpdateRow(row.id, { riskPlan: event.target.value })} />
+                    <div className="mt-4 space-y-4 rounded-3xl border border-white/10 bg-slate-950/30 p-4 dark:bg-black/20">
+                      <DailyTradePlanSection title="Market Context">
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                          <SelectField label="4H Flow" value={row.fourHourFlow} options={[...dailyFlowOptions]} onChange={(value) => onUpdateRow(row.id, { fourHourFlow: value as DailyJournalWatchlistRow["fourHourFlow"] })} />
+                          <SelectField label="1H Structure" value={row.oneHourStructure} options={[...dailyFlowOptions]} onChange={(value) => onUpdateRow(row.id, { oneHourStructure: value as DailyJournalWatchlistRow["oneHourStructure"] })} />
+                          <SelectField label="Price vs EMA Cloud" value={row.priceVsEmaCloud} options={[...emaCloudOptions]} onChange={(value) => onUpdateRow(row.id, { priceVsEmaCloud: value as DailyJournalWatchlistRow["priceVsEmaCloud"] })} />
+                          <TextField label="PDH" value={row.pdh} onChange={(value) => onUpdateRow(row.id, { pdh: value })} />
+                          <TextField label="PDL" value={row.pdl} onChange={(value) => onUpdateRow(row.id, { pdl: value })} />
+                          <TextField label="Daily Open" value={row.dailyOpen} onChange={(value) => onUpdateRow(row.id, { dailyOpen: value })} />
+                          <TextField label="Premarket High" value={row.premarketHigh} onChange={(value) => onUpdateRow(row.id, { premarketHigh: value })} />
+                          <TextField label="Premarket Low" value={row.premarketLow} onChange={(value) => onUpdateRow(row.id, { premarketLow: value })} />
+                          <TextField label="Relevant Support" value={row.relevantSupport} onChange={(value) => onUpdateRow(row.id, { relevantSupport: value })} />
+                          <TextField label="Relevant Resistance" value={row.relevantResistance} onChange={(value) => onUpdateRow(row.id, { relevantResistance: value })} />
+                          <div className="md:col-span-2">
+                            <TextareaField label="Context Notes" value={row.contextNotes} onChange={(value) => onUpdateRow(row.id, { contextNotes: value })} />
+                          </div>
                         </div>
-                        <div>
-                          <label className="label">Trigger / Entry Plan</label>
-                          <textarea className="field min-h-28" value={row.triggerEntryPlan} onChange={(event) => onUpdateRow(row.id, { triggerEntryPlan: event.target.value })} />
+                      </DailyTradePlanSection>
+
+                      <DailyTradePlanSection title="Conditional Trade Scenarios">
+                        <div className="grid gap-4 xl:grid-cols-2">
+                          <DailyScenarioPanel tone="call" title="CALL Scenario">
+                            <TextField label="Support / Reclaim Level" value={row.callSupportReclaimLevel} onChange={(value) => onUpdateRow(row.id, { callSupportReclaimLevel: value })} />
+                            <TextareaField label="Entry Trigger" value={row.callEntryTrigger} onChange={(value) => onUpdateRow(row.id, { callEntryTrigger: value })} />
+                            <TextField label="First Resistance / Target" value={row.callFirstResistanceTarget} onChange={(value) => onUpdateRow(row.id, { callFirstResistanceTarget: value })} />
+                            <TextField label="Technical Invalidation" value={row.callTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { callTechnicalInvalidation: value })} />
+                            <TextareaField label="CALL Plan Notes" value={row.callPlanNotes} onChange={(value) => onUpdateRow(row.id, { callPlanNotes: value })} />
+                            <RiskRewardHelper row={row} kind="call" onUpdateRow={(patch) => onUpdateRow(row.id, patch)} />
+                          </DailyScenarioPanel>
+
+                          <DailyScenarioPanel tone="put" title="PUT Scenario">
+                            <TextField label="Resistance / Rejection Level" value={row.putResistanceRejectionLevel} onChange={(value) => onUpdateRow(row.id, { putResistanceRejectionLevel: value })} />
+                            <TextareaField label="Entry Trigger" value={row.putEntryTrigger} onChange={(value) => onUpdateRow(row.id, { putEntryTrigger: value })} />
+                            <TextField label="First Support / Target" value={row.putFirstSupportTarget} onChange={(value) => onUpdateRow(row.id, { putFirstSupportTarget: value })} />
+                            <TextField label="Technical Invalidation" value={row.putTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { putTechnicalInvalidation: value })} />
+                            <TextareaField label="PUT Plan Notes" value={row.putPlanNotes} onChange={(value) => onUpdateRow(row.id, { putPlanNotes: value })} />
+                            <RiskRewardHelper row={row} kind="put" onUpdateRow={(patch) => onUpdateRow(row.id, patch)} />
+                          </DailyScenarioPanel>
                         </div>
-                        <div>
-                          <label className="label">TradingView Link</label>
-                          <input className="field" value={row.chartLink} onChange={(event) => onUpdateRow(row.id, { chartLink: event.target.value })} />
-                          {row.chartLink ? <a className="mt-2 block text-xs font-semibold text-emerald-300" href={row.chartLink} target="_blank" rel="noreferrer">Open TradingView</a> : null}
+                      </DailyTradePlanSection>
+
+                      <DailyTradePlanSection title="Trade Validator Checklist">
+                        <p className="text-xs text-slate-500">Manual planning checklist only. It does not receive live TradingView data or verify market conditions automatically.</p>
+                        <div className="mt-4 grid gap-4 xl:grid-cols-2">
+                          <ChecklistPanel
+                            title="CALL checklist"
+                            tone="call"
+                            items={callChecklistItems}
+                            checklist={row.callChecklist}
+                            onChange={(key, checked) => onUpdateRow(row.id, { callChecklist: { ...row.callChecklist, [key]: checked } })}
+                          />
+                          <ChecklistPanel
+                            title="PUT checklist"
+                            tone="put"
+                            items={putChecklistItems}
+                            checklist={row.putChecklist}
+                            onChange={(key, checked) => onUpdateRow(row.id, { putChecklist: { ...row.putChecklist, [key]: checked } })}
+                          />
                         </div>
-                        <div>
-                          <label className="label">Invalidation Level</label>
-                          <input className="field" value={row.invalidationLevel} onChange={(event) => onUpdateRow(row.id, { invalidationLevel: event.target.value })} />
+                      </DailyTradePlanSection>
+
+                      <DailyTradePlanSection title="Risk & References">
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                          <TextField label="Maximum Risk" value={row.maximumRisk} onChange={(value) => onUpdateRow(row.id, { maximumRisk: value, riskPlan: value })} />
+                          <TextField label="Maximum Trades" value={row.maximumTrades} onChange={(value) => onUpdateRow(row.id, { maximumTrades: value })} />
+                          <TextField label="Stop After Consecutive Losses" value={row.stopAfterConsecutiveLosses} onChange={(value) => onUpdateRow(row.id, { stopAfterConsecutiveLosses: value })} />
+                          <TextField label="Minimum RR" value={row.minimumRr} onChange={(value) => onUpdateRow(row.id, { minimumRr: value })} />
+                          <div className="md:col-span-2 xl:col-span-4">
+                            <TextareaField label="Additional Notes" value={row.additionalNotes} onChange={(value) => onUpdateRow(row.id, { additionalNotes: value })} />
+                          </div>
                         </div>
-                        <div>
-                          <label className="label">Notes</label>
-                          <textarea className="field min-h-28" value={row.notes} onChange={(event) => onUpdateRow(row.id, { notes: event.target.value })} />
-                        </div>
-                        <div>
-                          <label className="label">Additional Notes</label>
-                          <textarea className="field min-h-28" value={row.additionalNotes} onChange={(event) => onUpdateRow(row.id, { additionalNotes: event.target.value })} />
-                        </div>
-                      </div>
+                      </DailyTradePlanSection>
                     </div>
                   </div>
                 </div>
@@ -730,10 +964,117 @@ function DailyWatchlistSection({
         </div>
       ) : (
         <div className="mt-5 rounded-3xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-400">
-          No daily watchlist assets yet. Add an asset to frame today&apos;s best opportunities.
+          No daily trade plan assets yet. Add an asset to frame today&apos;s best opportunities.
         </div>
       )}
     </section>
+  );
+}
+
+function DailyTradePlanSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+      <h4 className="text-sm font-bold uppercase tracking-[0.18em] text-slate-300">{title}</h4>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function DailyScenarioPanel({ tone, title, children }: { tone: DailyScenarioKind; title: string; children: ReactNode }) {
+  return (
+    <details className={cn("rounded-3xl border p-4 open:space-y-4", tone === "call" ? "border-emerald-300/20 bg-emerald-400/[0.04]" : "border-rose-300/20 bg-rose-400/[0.04]")} open>
+      <summary className={cn("cursor-pointer text-sm font-semibold", tone === "call" ? "text-emerald-200" : "text-rose-100")}>{title}</summary>
+      <div className="grid gap-4 md:grid-cols-2">{children}</div>
+    </details>
+  );
+}
+
+function ScenarioStatusPill({ label, status, detail }: { label: string; status: DailyScenarioStatus; detail: string }) {
+  return (
+    <span className={cn("inline-flex max-w-full flex-col rounded-2xl border px-3 py-2 text-xs", scenarioStatusClass(status))}>
+      <span className="font-bold">{label}: {status}</span>
+      <span className="mt-1 text-[11px] opacity-80">{detail}</span>
+    </span>
+  );
+}
+
+function ChecklistPanel({
+  title,
+  tone,
+  items,
+  checklist,
+  onChange
+}: {
+  title: string;
+  tone: DailyScenarioKind;
+  items: typeof callChecklistItems | typeof putChecklistItems;
+  checklist: DailyJournalWatchlistRow["callChecklist"];
+  onChange: (key: keyof DailyJournalWatchlistRow["callChecklist"], checked: boolean) => void;
+}) {
+  return (
+    <div className={cn("rounded-3xl border p-4", tone === "call" ? "border-emerald-300/20 bg-emerald-400/[0.04]" : "border-rose-300/20 bg-rose-400/[0.04]")}>
+      <h5 className={cn("text-sm font-semibold", tone === "call" ? "text-emerald-200" : "text-rose-100")}>{title}</h5>
+      <div className="mt-3 grid gap-2">
+        {items.map(([key, label]) => (
+          <label key={key} className={cn("flex items-start gap-3 rounded-2xl border px-3 py-2 text-sm", checklist[key] ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-100" : "border-white/10 bg-white/[0.03] text-slate-300")}>
+            <input type="checkbox" checked={checklist[key]} onChange={(event) => onChange(key, event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-400" />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RiskRewardHelper({ row, kind, onUpdateRow }: { row: DailyJournalWatchlistRow; kind: DailyScenarioKind; onUpdateRow: (patch: Partial<DailyJournalWatchlistRow>) => void }) {
+  const data = calculateScenarioR(row, kind);
+  const entryKey = kind === "call" ? "callEntryPrice" : "putEntryPrice";
+  const stopKey = kind === "call" ? "callStopPrice" : "putStopPrice";
+  const targetKey = kind === "call" ? "callFirstTargetPrice" : "putFirstTargetPrice";
+
+  return (
+    <div className="rounded-3xl border border-white/10 bg-black/10 p-4 md:col-span-2">
+      <div className="grid gap-4 md:grid-cols-3">
+        <TextField label="Entry price" value={String(row[entryKey] ?? "")} onChange={(value) => onUpdateRow({ [entryKey]: value } as Partial<DailyJournalWatchlistRow>)} />
+        <TextField label="Stop price" value={String(row[stopKey] ?? "")} onChange={(value) => onUpdateRow({ [stopKey]: value } as Partial<DailyJournalWatchlistRow>)} />
+        <TextField label="First target price" value={String(row[targetKey] ?? "")} onChange={(value) => onUpdateRow({ [targetKey]: value } as Partial<DailyJournalWatchlistRow>)} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">Risk: {data.valid ? data.risk.toFixed(2) : "--"}</span>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">Reward: {data.valid ? data.reward.toFixed(2) : "--"}</span>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">R: {data.valid ? data.multiple.toFixed(2) : "--"}</span>
+        <span className={cn("rounded-full border px-3 py-1 font-semibold", data.valid && data.multiple >= 2 ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : data.complete ? "border-rose-300/30 bg-rose-400/10 text-rose-100" : "border-white/10 bg-white/[0.04] text-slate-300")}>{data.message}</span>
+      </div>
+    </div>
+  );
+}
+
+function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <select className="field" value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </div>
+  );
+}
+
+function TextField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <input className="field" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  );
+}
+
+function TextareaField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <textarea className="field min-h-28" value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
   );
 }
 
