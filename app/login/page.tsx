@@ -28,34 +28,12 @@ export default async function LoginPage({
   const params = await searchParams;
 
   return (
-    <main className="grid min-h-screen gap-8 px-6 py-10 lg:grid-cols-[1.15fr_0.85fr] lg:px-10">
-      <section className="panel grid-fade relative overflow-hidden p-10">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-400/10 via-transparent to-sky-400/10" />
-        <div className="relative max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.32em] text-emerald-300">Trading Journal SaaS</p>
-          <h1 className="mt-6 text-5xl font-semibold tracking-tight text-white">Measure edge, psychology, and consistency from one command center.</h1>
-          <p className="mt-6 max-w-xl text-lg text-slate-300">
-            Built for active traders who want institutional-style performance reporting and behavior tracking in the same workflow.
-          </p>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {[
-              ["Dashboard KPIs", "Win rate, expectancy, profit factor, and drawdown at a glance."],
-              ["Psychology logging", "FOMO, revenge trading, stop discipline, and lessons baked into every trade."],
-              ["SaaS-ready stack", "Next.js App Router, Supabase auth/data, Recharts, Tailwind, Vercel-ready."]
-            ].map(([title, copy]) => (
-              <div key={title} className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
-                <h2 className="text-lg font-semibold">{title}</h2>
-                <p className="mt-3 text-sm text-slate-400">{copy}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="panel p-8">
+    <main className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-6">
+      <section className="panel w-full max-w-[480px] p-6 sm:p-8">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.32em] text-slate-400">Authentication</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight">Sign in or create your account</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.32em] text-emerald-300">SNIPER JOURNAL</p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">Trade with data, not emotion.</h1>
+          <p className="mt-2 text-slate-400">Sign in or create your account.</p>
         </div>
 
         {params.error ? <div className="mt-6 rounded-2xl border border-rose-300/25 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{params.error}</div> : null}

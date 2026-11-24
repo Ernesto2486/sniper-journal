@@ -129,6 +129,9 @@ create table if not exists public.daily_journal (
   checklist jsonb not null default '{}'::jsonb,
   checklist_score integer not null default 0 check (checklist_score between 0 and 7),
   trade_status text not null default 'NO TRADE' check (trade_status in ('NO TRADE', 'A+ TRADE READY')),
+  preparation_checklist jsonb not null default '{"directionalBias": false, "keyLevelsIdentified": false, "setupKnown": false, "riskAndLimitsDefined": false, "emotionallyReady": false}'::jsonb,
+  end_of_day_reflection jsonb not null default '{"whatWentWell": "", "whatCouldImprove": "", "lessonForTomorrow": ""}'::jsonb,
+  daily_discipline_score integer,
   attachments jsonb not null default '[]'::jsonb,
   daily_watchlist jsonb not null default '[]'::jsonb,
   todays_focus jsonb not null default '[]'::jsonb,
@@ -139,6 +142,23 @@ create table if not exists public.daily_journal (
 
 alter table public.daily_journal add column if not exists account_id uuid references public.trading_accounts(id) on delete set null;
 alter table public.daily_journal add column if not exists daily_watchlist jsonb not null default '[]'::jsonb;
+alter table public.daily_journal add column if not exists preparation_checklist jsonb not null default '{"directionalBias": false, "keyLevelsIdentified": false, "setupKnown": false, "riskAndLimitsDefined": false, "emotionallyReady": false}'::jsonb;
+alter table public.daily_journal add column if not exists end_of_day_reflection jsonb not null default '{"whatWentWell": "", "whatCouldImprove": "", "lessonForTomorrow": ""}'::jsonb;
+alter table public.daily_journal add column if not exists daily_discipline_score integer;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'daily_journal_daily_discipline_score_check'
+      and conrelid = 'public.daily_journal'::regclass
+  ) then
+    alter table public.daily_journal
+      add constraint daily_journal_daily_discipline_score_check
+      check (daily_discipline_score between 1 and 10);
+  end if;
+end $$;
 
 do $$
 begin

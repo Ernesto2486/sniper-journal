@@ -13,7 +13,6 @@ export default async function JournalPage({
   const today = zonedDateKey();
   const selectedAccountId = params.account ?? "all";
   const initialJournal = await loadJournalAction(today, selectedAccountId === "all" ? null : selectedAccountId);
-  const setups = [...new Set(trades.map((trade) => trade.setup).filter(Boolean))];
 
   return (
     <JournalClient
@@ -21,7 +20,6 @@ export default async function JournalPage({
       trades={trades}
       accounts={accounts}
       selectedAccountId={selectedAccountId}
-      setups={setups}
       isDemo={auth.isDemo}
     />
   );

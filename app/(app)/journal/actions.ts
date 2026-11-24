@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthState } from "@/lib/data";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
-import type { DailyJournalRecord, DailyJournalWatchlistRow, WeeklyPlanRecord, WeeklyPlanWatchlistRow, WeeklyReviewRecord } from "@/lib/types";
+import type { DailyEndOfDayReflection, DailyJournalRecord, DailyJournalWatchlistRow, DailyPreparationChecklist, WeeklyPlanRecord, WeeklyPlanWatchlistRow, WeeklyReviewRecord } from "@/lib/types";
 
 type SaveJournalInput = Omit<DailyJournalRecord, "id" | "userId">;
 type SaveWeeklyReviewInput = Omit<WeeklyReviewRecord, "id" | "userId">;
@@ -33,6 +33,26 @@ function normalizeDailyChecklist(value: unknown): DailyJournalWatchlistRow["call
     emaCloudAligned: Boolean(item.emaCloudAligned),
     entryTrigger: Boolean(item.entryTrigger),
     twoRAvailable: Boolean(item.twoRAvailable)
+  };
+}
+
+function normalizePreparationChecklist(value: unknown): DailyPreparationChecklist {
+  const item = typeof value === "object" && value !== null ? value as Partial<DailyPreparationChecklist> : {};
+  return {
+    directionalBias: Boolean(item.directionalBias),
+    keyLevelsIdentified: Boolean(item.keyLevelsIdentified),
+    setupKnown: Boolean(item.setupKnown),
+    riskAndLimitsDefined: Boolean(item.riskAndLimitsDefined),
+    emotionallyReady: Boolean(item.emotionallyReady)
+  };
+}
+
+function normalizeEndOfDayReflection(value: unknown): DailyEndOfDayReflection {
+  const item = typeof value === "object" && value !== null ? value as Partial<DailyEndOfDayReflection> : {};
+  return {
+    whatWentWell: String(item.whatWentWell ?? ""),
+    whatCouldImprove: String(item.whatCouldImprove ?? ""),
+    lessonForTomorrow: String(item.lessonForTomorrow ?? "")
   };
 }
 
@@ -105,6 +125,11 @@ function mapDailyJournal(row: Record<string, unknown>): DailyJournalRecord {
     checklist: (row.checklist ?? {}) as DailyJournalRecord["checklist"],
     checklistScore: Number(row.checklist_score ?? 0),
     tradeStatus: String(row.trade_status ?? "NO TRADE") as DailyJournalRecord["tradeStatus"],
+    preparationChecklist: normalizePreparationChecklist(row.preparation_checklist),
+    endOfDayReflection: normalizeEndOfDayReflection(row.end_of_day_reflection),
+    dailyDisciplineScore: row.daily_discipline_score === null || row.daily_discipline_score === undefined
+      ? null
+      : Number(row.daily_discipline_score),
     attachments: Array.isArray(row.attachments) ? row.attachments as DailyJournalRecord["attachments"] : [],
     dailyWatchlist: Array.isArray(row.daily_watchlist) ? row.daily_watchlist.map(normalizeDailyWatchlistRow) : [],
     todaysFocus: Array.isArray(row.todays_focus) ? row.todays_focus.map(String) : [],
@@ -159,6 +184,9 @@ export async function saveJournalAction(input: SaveJournalInput) {
     checklist: input.checklist,
     checklist_score: input.checklistScore,
     trade_status: input.tradeStatus,
+    preparation_checklist: input.preparationChecklist,
+    end_of_day_reflection: input.endOfDayReflection,
+    daily_discipline_score: input.dailyDisciplineScore,
     attachments: input.attachments,
     daily_watchlist: input.dailyWatchlist,
     todays_focus: input.todaysFocus,

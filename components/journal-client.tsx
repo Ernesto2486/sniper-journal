@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, parseISO, startOfMonth, startOfWeek, subMonths, subWeeks } from "date-fns";
-import { AlertTriangle, ChevronDown, Save } from "lucide-react";
+import { Activity, AlertTriangle, BatteryLow, ChevronDown, Crosshair, Save, Target, Waves } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { loadJournalAction, loadWeeklyPlanAction, loadWeeklyReviewAction, saveJournalAction, saveWeeklyPlanAction, saveWeeklyReviewAction } from "@/app/(app)/journal/actions";
 import { TradeTable } from "@/components/trade-table";
@@ -13,22 +13,28 @@ import type { DailyJournalRecord, DailyJournalWatchlistRow, TradeRecord, Trading
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const moods = [
-  { label: "Calm", icon: "??" },
-  { label: "Focused", icon: "??" },
-  { label: "Tired", icon: "??" },
-  { label: "Anxious", icon: "??" },
-  { label: "Locked", icon: "??" }
+  { label: "Calm", icon: Waves },
+  { label: "Focused", icon: Target },
+  { label: "Tired", icon: BatteryLow },
+  { label: "Anxious", icon: Activity },
+  { label: "Locked in", icon: Crosshair }
 ];
-const marketConditions = ["Trending", "Range", "Volatile", "News Day"] as const;
 const planBiasOptions: WeeklyPlanBias[] = ["Bullish", "Bearish", "Range", "Neutral"];
-const checklistItems = [
-  ["biasClear", "Bias clear"],
-  ["inZone", "In zone"],
-  ["liquiditySweep", "Liquidity sweep"],
-  ["weakPullback", "Weak pullback"],
-  ["volumeConfirms", "Volume confirms"],
-  ["aPlusSetup", "A+ setup"],
-  ["rrMinimum", "RR minimum 1:2"]
+const legacyChecklistKeys = [
+  "biasClear",
+  "inZone",
+  "liquiditySweep",
+  "weakPullback",
+  "volumeConfirms",
+  "aPlusSetup",
+  "rrMinimum"
+] as const;
+const preparationChecklistItems = [
+  ["directionalBias", "I have a clear directional bias."],
+  ["keyLevelsIdentified", "My key levels are identified."],
+  ["setupKnown", "I know what setup I am waiting for."],
+  ["riskAndLimitsDefined", "My risk and daily limits are defined."],
+  ["emotionallyReady", "I am emotionally ready to trade."]
 ] as const;
 
 function emptyWatchlistRow(): WeeklyPlanWatchlistRow {
@@ -197,9 +203,22 @@ function emptyJournal(journalDate: string, accountId: string | null): DailyJourn
     sleepHours: "",
     marketConditions: "Trending",
     notes: "",
-    checklist: Object.fromEntries(checklistItems.map(([key]) => [key, false])) as DailyJournalRecord["checklist"],
+    checklist: Object.fromEntries(legacyChecklistKeys.map((key) => [key, false])) as DailyJournalRecord["checklist"],
     checklistScore: 0,
     tradeStatus: "NO TRADE",
+    preparationChecklist: {
+      directionalBias: false,
+      keyLevelsIdentified: false,
+      setupKnown: false,
+      riskAndLimitsDefined: false,
+      emotionallyReady: false
+    },
+    endOfDayReflection: {
+      whatWentWell: "",
+      whatCouldImprove: "",
+      lessonForTomorrow: ""
+    },
+    dailyDisciplineScore: null,
     attachments: [],
     dailyWatchlist: [],
     todaysFocus: [],
@@ -212,14 +231,12 @@ export function JournalClient({
   trades,
   accounts,
   selectedAccountId,
-  setups,
   isDemo
 }: {
   initialJournal: DailyJournalRecord | null;
   trades: TradeRecord[];
   accounts: TradingAccount[];
   selectedAccountId: string;
-  setups: string[];
   isDemo: boolean;
 }) {
   const router = useRouter();
@@ -229,7 +246,7 @@ export function JournalClient({
   const [visibleMonth, setVisibleMonth] = useState(startOfMonth(parseISO(selectedDate)));
   const dailyAccountId = selectedAccountId === "all" ? null : selectedAccountId;
   const [journal, setJournal] = useState<DailyJournalRecord>(initialJournal ?? emptyJournal(selectedDate, dailyAccountId));
-  const [focusInput, setFocusInput] = useState("");
+  const [isReflectionExpanded, setIsReflectionExpanded] = useState(false);
   const [saveState, setSaveState] = useState(isDemo ? "Demo mode" : "Ready");
   const [tradeWarning, setTradeWarning] = useState("");
   const [journalMode, setJournalMode] = useState<"daily" | "weekly" | "plan">("daily");
@@ -242,17 +259,25 @@ export function JournalClient({
   const [planSaveState, setPlanSaveState] = useState(isDemo ? "Demo mode" : "Ready");
   const [isPending, startTransition] = useTransition();
 
-  const checklistScore = useMemo(
-    () => checklistItems.filter(([key]) => journal.checklist[key]).length,
-    [journal.checklist]
+  const preparationChecklistScore = useMemo(
+    () => preparationChecklistItems.filter(([key]) => journal.preparationChecklist[key]).length,
+    [journal.preparationChecklist]
   );
-  const tradeStatus = checklistScore === checklistItems.length ? "A+ TRADE READY" : "NO TRADE";
   const filteredTrades = useMemo(() => selectedAccountId === "all" ? trades : trades.filter((trade) => trade.tradingAccountId === selectedAccountId), [selectedAccountId, trades]);
   const selectedDayTrades = useMemo(() => filteredTrades.filter((trade) => trade.date === selectedDate), [filteredTrades, selectedDate]);
   const weeklyAccountId = weeklySelectedAccountId === "all" ? null : weeklySelectedAccountId;
   const weeklyFilteredTrades = useMemo(() => weeklySelectedAccountId === "all" ? trades : trades.filter((trade) => trade.tradingAccountId === weeklySelectedAccountId), [trades, weeklySelectedAccountId]);
   const weeklyStats = useMemo(() => buildWeeklyStats(weeklyFilteredTrades, selectedWeekStart), [weeklyFilteredTrades, selectedWeekStart]);
   const planAccountId = planSelectedAccountId === "all" ? null : planSelectedAccountId;
+  const renderPreparationChecklistItem = ([key, label]: typeof preparationChecklistItems[number]) => {
+    const checked = journal.preparationChecklist[key];
+    return (
+      <label key={key} className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-sm ${checked ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-100" : "border-white/10 bg-white/[0.03] text-slate-300"}`}>
+        <span>{label}</span>
+        <input type="checkbox" checked={checked} onChange={() => updateJournal({ preparationChecklist: { ...journal.preparationChecklist, [key]: !checked } })} className="h-4 w-4 accent-emerald-400" />
+      </label>
+    );
+  };
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(visibleMonth);
     return eachDayOfInterval({
@@ -317,10 +342,6 @@ export function JournalClient({
   }, [dailyAccountId, isDemo, selectedDate]);
 
   useEffect(() => {
-    setJournal((current) => ({ ...current, checklistScore, tradeStatus }));
-  }, [checklistScore, tradeStatus]);
-
-  useEffect(() => {
     if (isDemo) {
       return;
     }
@@ -328,13 +349,13 @@ export function JournalClient({
     const handle = window.setTimeout(() => {
       setSaveState("Saving...");
       startTransition(async () => {
-        const result = await saveJournalAction({ ...journal, accountId: dailyAccountId, checklistScore, tradeStatus });
+        const result = await saveJournalAction({ ...journal, accountId: dailyAccountId });
         setSaveState(result.ok ? "Saved" : result.message);
       });
     }, 700);
 
     return () => window.clearTimeout(handle);
-  }, [checklistScore, dailyAccountId, isDemo, journal, tradeStatus]);
+  }, [dailyAccountId, isDemo, journal]);
 
   function updateJournal(patch: Partial<DailyJournalRecord>) {
     setJournal((current) => ({ ...current, ...patch }));
@@ -386,24 +407,9 @@ export function JournalClient({
     updateJournal({ dailyWatchlist: journal.dailyWatchlist.filter((row) => row.id !== rowId) });
   }
 
-  function addFocusTag() {
-    const tag = focusInput.trim();
-    if (!tag || journal.todaysFocus.includes(tag)) return;
-    updateJournal({ todaysFocus: [...journal.todaysFocus, tag] });
-    setFocusInput("");
-  }
-
-  function togglePlaybook(setup: string) {
-    updateJournal({
-      playbooks: journal.playbooks.includes(setup)
-        ? journal.playbooks.filter((item) => item !== setup)
-        : [...journal.playbooks, setup]
-    });
-  }
-
   function handleLogTrade() {
-    if (checklistScore < checklistItems.length) {
-      setTradeWarning("Finish every checklist condition before logging an A+ trade.");
+    if (preparationChecklistScore < preparationChecklistItems.length) {
+      setTradeWarning("Complete all five preparation checks before logging a trade.");
     }
   }
 
@@ -413,8 +419,8 @@ export function JournalClient({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Daily journal</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight">Plan the day. Grade the setup.</h1>
-            <p className="mt-3 text-slate-400">One page for mindset, market context, screenshots, and selected-day trades.</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight">Plan the day. Grade your discipline.</h1>
+            <p className="mt-3 text-slate-400">Focus on execution, consistency and personal growth.</p>
             <div className="mt-5 flex flex-wrap gap-2">
               {(["daily", "weekly", "plan"] as const).map((mode) => (
                 <button
@@ -452,7 +458,7 @@ export function JournalClient({
               <Save className="h-4 w-4 text-emerald-300" />
               {isPending ? "Syncing..." : saveState}
             </span>
-            {checklistScore === checklistItems.length ? (
+            {preparationChecklistScore === preparationChecklistItems.length ? (
               <Link href={`/trades/new?date=${selectedDate}${selectedAccountId !== "all" ? `&account=${selectedAccountId}` : ""}`} className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950">
                 Log trade
               </Link>
@@ -473,7 +479,7 @@ export function JournalClient({
 
       {journalMode === "daily" ? (
       <div className="space-y-6">
-        <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
           <aside className="panel h-fit p-5">
           <div className="flex items-center justify-between gap-3">
             <button className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm" onClick={() => setVisibleMonth(subMonths(visibleMonth, 1))}>Previous</button>
@@ -508,99 +514,154 @@ export function JournalClient({
           </div>
           </aside>
 
-          <section className="space-y-6">
+          <section className="space-y-4">
           <div className="panel p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="label">Selected date</p>
                 <h2 className="text-3xl font-semibold tracking-tight">{format(parseISO(selectedDate), "EEEE, MMMM d")}</h2>
               </div>
-              <div className={`rounded-2xl px-4 py-3 text-sm font-bold ${tradeStatus === "A+ TRADE READY" ? "bg-emerald-400/15 text-emerald-200" : "bg-rose-400/15 text-rose-100"}`}>
-                {tradeStatus}
-              </div>
             </div>
 
-            <div className="mt-6 grid gap-5 lg:grid-cols-3">
+            <div className="mt-6">
               <div>
                 <label className="label">Mood</label>
-                <div className="grid grid-cols-5 gap-2">
-                  {moods.map((mood) => (
-                    <button key={mood.label} onClick={() => updateJournal({ mood: mood.label })} className={`rounded-2xl border px-2 py-3 text-sm font-semibold ${journal.mood === mood.label ? "border-emerald-300 bg-emerald-400/15 text-white" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
-                      <span className="block text-lg">{mood.icon}</span>
-                      <span className="mt-1 block text-[11px]">{mood.label}</span>
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {moods.map((mood) => {
+                    const MoodIcon = mood.icon;
+                    const selected = journal.mood === mood.label || (mood.label === "Locked in" && journal.mood === "Locked");
+                    return (
+                      <button
+                        key={mood.label}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => updateJournal({ mood: mood.label })}
+                        className={`rounded-2xl border px-2 py-3 text-sm font-semibold ${selected ? "border-emerald-300 bg-emerald-400/15 text-white" : "border-white/10 bg-white/[0.04] text-slate-300"}`}
+                      >
+                        <MoodIcon aria-hidden="true" className="mx-auto h-5 w-5" />
+                        <span className="mt-2 block text-[11px]">{mood.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div>
-                <label className="label">Sleep hours</label>
-                <input className="field" type="number" min="0" max="16" step="0.5" value={journal.sleepHours} onChange={(event) => updateJournal({ sleepHours: event.target.value })} />
-              </div>
-              <div>
-                <label className="label">Market conditions</label>
-                <select className="field" value={journal.marketConditions} onChange={(event) => updateJournal({ marketConditions: event.target.value as DailyJournalRecord["marketConditions"] })}>
-                  {marketConditions.map((condition) => <option key={condition}>{condition}</option>)}
-                </select>
+              <div className="mt-5">
+                <label className="label" htmlFor="daily-focus">Today&apos;s Focus</label>
+                <textarea
+                  id="daily-focus"
+                  className="field min-h-32 resize-y"
+                  value={journal.todaysFocus.join("\n")}
+                  onChange={(event) => updateJournal({ todaysFocus: event.target.value ? event.target.value.split(/\r?\n/) : [] })}
+                  placeholder="Be patient. Wait for confirmation. Do not chase price."
+                />
               </div>
             </div>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
-            <section className="panel p-6">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="panel p-6 lg:col-span-2">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-xl font-semibold">Pre-trade checklist</h3>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${checklistScore === 7 ? "bg-emerald-400/15 text-emerald-200" : "bg-rose-400/15 text-rose-100"}`}>
-                  {checklistScore}/7
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${preparationChecklistScore === preparationChecklistItems.length ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.06] text-slate-300"}`}>
+                  {preparationChecklistScore}/5
                 </span>
               </div>
-              <div className="mt-5 grid gap-3">
-                {checklistItems.map(([key, label]) => {
-                  const checked = journal.checklist[key];
-                  return (
-                    <label key={key} className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-sm ${checked ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-100" : "border-rose-300/25 bg-rose-400/10 text-rose-100"}`}>
-                      <span>{label}</span>
-                      <input type="checkbox" checked={checked} onChange={() => updateJournal({ checklist: { ...journal.checklist, [key]: !checked } })} className="h-4 w-4 accent-emerald-400" />
-                    </label>
-                  );
-                })}
+              <div
+                className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"
+                role="progressbar"
+                aria-label="Pre-trade checklist completion"
+                aria-valuemin={0}
+                aria-valuemax={5}
+                aria-valuenow={preparationChecklistScore}
+              >
+                <div className="h-full rounded-full bg-emerald-400 transition-[width]" style={{ width: `${(preparationChecklistScore / 5) * 100}%` }} />
+              </div>
+              <div className="mt-4 grid items-start gap-3 md:grid-cols-2">
+                <div className="grid content-start gap-2">
+                  {preparationChecklistItems.slice(0, 3).map(renderPreparationChecklistItem)}
+                </div>
+                <div className="grid content-start gap-2">
+                  {preparationChecklistItems.slice(3).map(renderPreparationChecklistItem)}
+                </div>
               </div>
             </section>
 
-            <section className="panel p-6">
-              <h3 className="text-xl font-semibold">Notes / reflection</h3>
-              <textarea className="field mt-5 min-h-72" value={journal.notes} onChange={(event) => updateJournal({ notes: event.target.value })} placeholder="What mattered today? What did price do around your zone? What did you execute well?" />
+            <section className="panel p-6 lg:col-span-2">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-xl font-semibold">End-of-Day Reflection</h3>
+                  <p className="mt-1 text-sm text-slate-400">Evaluate your process, not just your P/L.</p>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
+                  aria-expanded={isReflectionExpanded}
+                  aria-controls="end-of-day-reflection-fields"
+                  onClick={() => setIsReflectionExpanded((expanded) => !expanded)}
+                >
+                  {isReflectionExpanded ? "Collapse" : "Expand"}
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", isReflectionExpanded && "rotate-180")} />
+                </button>
+              </div>
+
+              {isReflectionExpanded ? (
+                <div id="end-of-day-reflection-fields">
+                  <div className="mt-4 grid gap-4">
+                    <div>
+                      <label className="label" htmlFor="reflection-well">What did I do well today?</label>
+                      <textarea id="reflection-well" className="field h-[120px] min-h-[120px] resize-y" value={journal.endOfDayReflection.whatWentWell} onChange={(event) => updateJournal({ endOfDayReflection: { ...journal.endOfDayReflection, whatWentWell: event.target.value } })} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="reflection-improve">What could I have done better?</label>
+                      <textarea id="reflection-improve" className="field h-[120px] min-h-[120px] resize-y" value={journal.endOfDayReflection.whatCouldImprove} onChange={(event) => updateJournal({ endOfDayReflection: { ...journal.endOfDayReflection, whatCouldImprove: event.target.value } })} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="reflection-lesson">What is my main lesson for tomorrow?</label>
+                      <textarea id="reflection-lesson" className="field h-[120px] min-h-[120px] resize-y" value={journal.endOfDayReflection.lessonForTomorrow} onChange={(event) => updateJournal({ endOfDayReflection: { ...journal.endOfDayReflection, lessonForTomorrow: event.target.value } })} />
+                    </div>
+                  </div>
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="label mb-0" htmlFor="daily-discipline-score">Daily Discipline Score</label>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-semibold text-emerald-200">
+                          {journal.dailyDisciplineScore === null ? "Not rated" : `${journal.dailyDisciplineScore}/10`}
+                        </span>
+                        <button
+                          type="button"
+                          className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-slate-300 transition hover:border-rose-300/30 hover:text-rose-100 disabled:cursor-not-allowed disabled:opacity-40"
+                          disabled={journal.dailyDisciplineScore === null}
+                          onClick={() => updateJournal({ dailyDisciplineScore: null })}
+                        >
+                          Clear score
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <span className="text-xs text-slate-500">1</span>
+                      <input
+                        id="daily-discipline-score"
+                        className="w-full accent-emerald-400"
+                        type="range"
+                        min="1"
+                        max="10"
+                        step="1"
+                        value={journal.dailyDisciplineScore ?? 5}
+                        aria-valuetext={journal.dailyDisciplineScore === null ? "Not rated" : `${journal.dailyDisciplineScore} out of 10`}
+                        onChange={(event) => updateJournal({ dailyDisciplineScore: Number(event.target.value) })}
+                        onPointerUp={(event) => {
+                          if (journal.dailyDisciplineScore === null) {
+                            updateJournal({ dailyDisciplineScore: Number(event.currentTarget.value) });
+                          }
+                        }}
+                      />
+                      <span className="text-xs text-slate-500">10</span>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </section>
           </div>
-
-          <section className="panel p-6">
-            <h3 className="text-xl font-semibold">Focus and playbooks</h3>
-            <div className="mt-5 grid gap-5 lg:grid-cols-2">
-              <div>
-                <label className="label">Today&apos;s focus</label>
-                <div className="flex gap-2">
-                  <input className="field" value={focusInput} onChange={(event) => setFocusInput(event.target.value)} placeholder="Patience, NQ only, wait for sweep" />
-                  <button className="rounded-2xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950" onClick={addFocusTag}>Add</button>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {journal.todaysFocus.map((tag) => (
-                    <button key={tag} onClick={() => updateJournal({ todaysFocus: journal.todaysFocus.filter((item) => item !== tag) })} className="rounded-full bg-white/[0.08] px-3 py-1 text-xs text-slate-200">
-                      {tag} x
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="label">Playbooks / setups</label>
-                <div className="flex flex-wrap gap-2">
-                  {setups.map((setup) => (
-                    <button key={setup} onClick={() => togglePlaybook(setup)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${journal.playbooks.includes(setup) ? "border-emerald-300 bg-emerald-400/15 text-emerald-100" : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
-                      {setup}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
 
           <section className="panel p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -663,136 +724,7 @@ export function JournalClient({
   );
 }
 
-const dailyFlowOptions = ["Bullish", "Bearish", "Range", "Transition"] as const;
-const emaCloudOptions = ["Above", "Below", "Inside"] as const;
-const callChecklistItems = [
-  ["contextPermits", "4H/1H context permits CALL"],
-  ["levelTested", "Relevant support or PDH was tested"],
-  ["levelReclaimed", "Price reclaimed the level with a candle close"],
-  ["lowVolumeRetest", "Pullback/test occurred with lower volume"],
-  ["confirmationCandle", "Valid bullish confirmation candle closed"],
-  ["emaCloudAligned", "Price is above or recovering the EMA cloud"],
-  ["entryTrigger", "Entry occurs only above the confirmation candle high"],
-  ["twoRAvailable", "There is at least 2R to the first resistance/obstacle"]
-] as const;
-const putChecklistItems = [
-  ["contextPermits", "4H/1H context permits PUT"],
-  ["levelTested", "Relevant resistance was rejected"],
-  ["levelReclaimed", "Price closed back below the level"],
-  ["lowVolumeRetest", "Pullback/retest occurred with lower volume"],
-  ["confirmationCandle", "Valid bearish confirmation candle closed"],
-  ["emaCloudAligned", "Price is below or losing the EMA cloud"],
-  ["entryTrigger", "Entry occurs only below the confirmation candle low"],
-  ["twoRAvailable", "There is at least 2R to the first support/obstacle"]
-] as const;
-
 type DailyScenarioKind = "call" | "put";
-type DailyScenarioStatus = "PLANNING" | "READY" | "VALID CALL" | "VALID PUT" | "NO TRADE";
-
-function parsePlanNumber(value: string) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function calculateScenarioR(row: DailyJournalWatchlistRow, kind: DailyScenarioKind) {
-  const entry = parsePlanNumber(kind === "call" ? row.callEntryPrice : row.putEntryPrice);
-  const stop = parsePlanNumber(kind === "call" ? row.callStopPrice : row.putStopPrice);
-  const target = parsePlanNumber(kind === "call" ? row.callFirstTargetPrice : row.putFirstTargetPrice);
-  const hasAnyValue = kind === "call"
-    ? Boolean(row.callEntryPrice || row.callStopPrice || row.callFirstTargetPrice)
-    : Boolean(row.putEntryPrice || row.putStopPrice || row.putFirstTargetPrice);
-
-  if (!hasAnyValue) {
-    return { complete: false, valid: false, risk: 0, reward: 0, multiple: 0, message: "Add prices to calculate R." };
-  }
-
-  if (entry === null || stop === null || target === null) {
-    return { complete: false, valid: false, risk: 0, reward: 0, multiple: 0, message: "Complete entry, stop and target." };
-  }
-
-  const risk = kind === "call" ? entry - stop : stop - entry;
-  const reward = kind === "call" ? target - entry : entry - target;
-
-  if (risk <= 0 || reward <= 0) {
-    return { complete: true, valid: false, risk, reward, multiple: 0, message: "NO TRADE - invalid risk/reward values." };
-  }
-
-  const multiple = reward / risk;
-  return {
-    complete: true,
-    valid: true,
-    risk,
-    reward,
-    multiple,
-    message: multiple >= 2 ? "2R PASS" : "NO TRADE - LESS THAN 2R"
-  };
-}
-
-function getScenarioFields(row: DailyJournalWatchlistRow, kind: DailyScenarioKind) {
-  return kind === "call"
-    ? [
-        [row.callSupportReclaimLevel, "Support / Reclaim Level"],
-        [row.callEntryTrigger, "Entry Trigger"],
-        [row.callFirstResistanceTarget, "First Resistance / Target"],
-        [row.callTechnicalInvalidation, "Technical Invalidation"]
-      ]
-    : [
-        [row.putResistanceRejectionLevel, "Resistance / Rejection Level"],
-        [row.putEntryTrigger, "Entry Trigger"],
-        [row.putFirstSupportTarget, "First Support / Target"],
-        [row.putTechnicalInvalidation, "Technical Invalidation"]
-      ];
-}
-
-function assessScenario(row: DailyJournalWatchlistRow, kind: DailyScenarioKind): { status: DailyScenarioStatus; detail: string } {
-  const checklist = kind === "call" ? row.callChecklist : row.putChecklist;
-  const labels = kind === "call" ? callChecklistItems : putChecklistItems;
-  const missingField = getScenarioFields(row, kind).find(([value]) => !String(value).trim())?.[1];
-  const rData = calculateScenarioR(row, kind);
-
-  if (missingField) {
-    return { status: "PLANNING", detail: "Missing " + missingField + "." };
-  }
-
-  if (!checklist.contextPermits) {
-    return { status: "NO TRADE", detail: "Blocking rule: " + (kind === "call" ? "4H/1H context permits CALL." : "4H/1H context permits PUT.") };
-  }
-
-  if (rData.complete && !rData.valid) {
-    return { status: "NO TRADE", detail: "Blocking rule: invalid risk/reward values." };
-  }
-
-  if (rData.complete && rData.valid && rData.multiple < 2) {
-    return { status: "NO TRADE", detail: "Blocking rule: less than 2R to the first obstacle." };
-  }
-
-  if (!checklist.twoRAvailable) {
-    const rule = labels.find(([key]) => key === "twoRAvailable")?.[1] ?? "2R condition";
-    return { status: "NO TRADE", detail: "Blocking rule: " + rule + "." };
-  }
-
-  const setupKeys = ["contextPermits", "levelTested", "levelReclaimed", "lowVolumeRetest", "confirmationCandle", "emaCloudAligned", "twoRAvailable"] as const;
-  const missingSetupKey = setupKeys.find((key) => !checklist[key]);
-
-  if (missingSetupKey) {
-    const missing = labels.find(([key]) => key === missingSetupKey)?.[1] ?? "setup condition";
-    return { status: "PLANNING", detail: "Missing " + missing + "." };
-  }
-
-  if (!checklist.entryTrigger) {
-    return { status: "READY", detail: "Setup is ready. Wait for the manual entry-trigger condition." };
-  }
-
-  return { status: kind === "call" ? "VALID CALL" : "VALID PUT", detail: "All required planning conditions are checked manually." };
-}
-
-function scenarioStatusClass(status: DailyScenarioStatus) {
-  if (status === "VALID CALL") return "border-emerald-300/40 bg-emerald-400/15 text-emerald-100";
-  if (status === "VALID PUT") return "border-rose-300/40 bg-rose-400/15 text-rose-100";
-  if (status === "READY") return "border-amber-300/40 bg-amber-400/15 text-amber-100";
-  if (status === "NO TRADE") return "border-rose-300/40 bg-rose-400/10 text-rose-100";
-  return "border-white/10 bg-white/[0.05] text-slate-200";
-}
 
 function DailyWatchlistSection({
   watchlist,
@@ -824,7 +756,7 @@ function DailyWatchlistSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-xl font-semibold">Daily Trade Plan</h3>
-          <p className="mt-2 text-sm text-slate-400">Plan multiple assets with manual CALL/PUT validation before the trade is live.</p>
+          <p className="mt-2 text-sm text-slate-400">Build a focused plan for each asset you are watching today.</p>
         </div>
         <button type="button" className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950" onClick={onAddRow}>+ Add Asset</button>
       </div>
@@ -833,126 +765,50 @@ function DailyWatchlistSection({
         <div className="mt-5 space-y-3">
           {watchlist.map((row) => {
             const isExpanded = expandedRows.has(row.id);
-            const callStatus = assessScenario(row, "call");
-            const putStatus = assessScenario(row, "put");
 
             return (
               <div key={row.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-400/25">
-                <div className="grid gap-3 xl:grid-cols-[1fr_150px_1.35fr_1fr_1fr_auto] xl:items-start">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField label="Asset / Symbol" value={row.symbol} onChange={(value) => onUpdateRow(row.id, { symbol: value })} />
+                  <SelectField label="Daily Bias" value={row.bias} options={planBiasOptions} onChange={(value) => onUpdateRow(row.id, { bias: value as WeeklyPlanBias })} />
+                  <SelectField label="4H Flow" value={row.fourHourFlow} options={["Bullish", "Bearish", "Range", "Transition"]} onChange={(value) => onUpdateRow(row.id, { fourHourFlow: value as DailyJournalWatchlistRow["fourHourFlow"] })} />
+                  <SelectField label="1H Structure" value={row.oneHourStructure} options={["Bullish", "Bearish", "Range", "Transition"]} onChange={(value) => onUpdateRow(row.id, { oneHourStructure: value as DailyJournalWatchlistRow["oneHourStructure"] })} />
+                  <TextField label="Main Setup" value={row.mainSetup} onChange={(value) => onUpdateRow(row.id, { mainSetup: value })} />
                   <div>
-                    <label className="label">Asset / Symbol</label>
-                    <input className="field" value={row.symbol} onChange={(event) => onUpdateRow(row.id, { symbol: event.target.value })} />
-                  </div>
-                  <div>
-                    <label className="label">Bias</label>
-                    <select className="field" value={row.bias} onChange={(event) => onUpdateRow(row.id, { bias: event.target.value as WeeklyPlanBias })}>
-                      {planBiasOptions.map((bias) => <option key={bias} value={bias}>{bias}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label">Key Levels</label>
-                    <textarea className="field min-h-24" value={row.keyLevels} onChange={(event) => onUpdateRow(row.id, { keyLevels: event.target.value })} />
-                  </div>
-                  <div>
-                    <label className="label">Main Setup</label>
-                    <input className="field" value={row.mainSetup} onChange={(event) => onUpdateRow(row.id, { mainSetup: event.target.value })} />
-                  </div>
-                  <div>
-                    <label className="label">TradingView Link</label>
-                    <input className="field" value={row.chartLink} onChange={(event) => onUpdateRow(row.id, { chartLink: event.target.value })} />
+                    <TextField label="TradingView Link" value={row.chartLink} onChange={(value) => onUpdateRow(row.id, { chartLink: value })} />
                     {row.chartLink ? <a className="mt-2 block text-xs font-semibold text-emerald-300" href={row.chartLink} target="_blank" rel="noreferrer">Open TradingView</a> : null}
                   </div>
-                  <div className="flex flex-wrap gap-2 xl:pt-8">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
-                      onClick={() => toggleExpanded(row.id)}
-                      aria-expanded={isExpanded}
-                    >
-                      <ChevronDown className={cn("h-4 w-4 text-emerald-300 transition-transform duration-300", isExpanded && "rotate-180")} />
-                      Details
-                    </button>
-                    <button type="button" className="rounded-full border border-rose-300/30 bg-rose-400/10 px-4 py-2 text-sm font-semibold text-rose-100" onClick={() => onRemoveRow(row.id)}>Remove</button>
-                  </div>
                 </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <ScenarioStatusPill label="CALL" status={callStatus.status} detail={callStatus.detail} />
-                  <ScenarioStatusPill label="PUT" status={putStatus.status} detail={putStatus.detail} />
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
+                    onClick={() => toggleExpanded(row.id)}
+                    aria-expanded={isExpanded}
+                  >
+                    <ChevronDown className={cn("h-4 w-4 text-emerald-300 transition-transform duration-300", isExpanded && "rotate-180")} />
+                    Details
+                  </button>
+                  <button type="button" className="rounded-full border border-rose-300/30 bg-rose-400/10 px-4 py-2 text-sm font-semibold text-rose-100" onClick={() => onRemoveRow(row.id)}>Remove</button>
                 </div>
 
                 <div className={cn("grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out", isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
                   <div className="min-h-0">
                     <div className="mt-4 space-y-4 rounded-3xl border border-white/10 bg-slate-950/30 p-4 dark:bg-black/20">
-                      <DailyTradePlanSection title="Market Context">
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                          <SelectField label="4H Flow" value={row.fourHourFlow} options={[...dailyFlowOptions]} onChange={(value) => onUpdateRow(row.id, { fourHourFlow: value as DailyJournalWatchlistRow["fourHourFlow"] })} />
-                          <SelectField label="1H Structure" value={row.oneHourStructure} options={[...dailyFlowOptions]} onChange={(value) => onUpdateRow(row.id, { oneHourStructure: value as DailyJournalWatchlistRow["oneHourStructure"] })} />
-                          <SelectField label="Price vs EMA Cloud" value={row.priceVsEmaCloud} options={[...emaCloudOptions]} onChange={(value) => onUpdateRow(row.id, { priceVsEmaCloud: value as DailyJournalWatchlistRow["priceVsEmaCloud"] })} />
-                          <TextField label="PDH" value={row.pdh} onChange={(value) => onUpdateRow(row.id, { pdh: value })} />
-                          <TextField label="PDL" value={row.pdl} onChange={(value) => onUpdateRow(row.id, { pdl: value })} />
-                          <TextField label="Daily Open" value={row.dailyOpen} onChange={(value) => onUpdateRow(row.id, { dailyOpen: value })} />
-                          <TextField label="Premarket High" value={row.premarketHigh} onChange={(value) => onUpdateRow(row.id, { premarketHigh: value })} />
-                          <TextField label="Premarket Low" value={row.premarketLow} onChange={(value) => onUpdateRow(row.id, { premarketLow: value })} />
-                          <TextField label="Relevant Support" value={row.relevantSupport} onChange={(value) => onUpdateRow(row.id, { relevantSupport: value })} />
-                          <TextField label="Relevant Resistance" value={row.relevantResistance} onChange={(value) => onUpdateRow(row.id, { relevantResistance: value })} />
-                          <div className="md:col-span-2">
-                            <TextareaField label="Context Notes" value={row.contextNotes} onChange={(value) => onUpdateRow(row.id, { contextNotes: value })} />
-                          </div>
-                        </div>
-                      </DailyTradePlanSection>
+                      <TextareaField label="Key Levels" value={row.keyLevels} className="h-[190px] min-h-[190px] resize-y" onChange={(value) => onUpdateRow(row.id, { keyLevels: value })} />
+                      <TextareaField label="Market Context" value={row.contextNotes} className="h-[190px] min-h-[190px] resize-y" onChange={(value) => onUpdateRow(row.id, { contextNotes: value })} />
 
                       <DailyTradePlanSection title="Conditional Trade Scenarios">
-                        <div className="grid gap-4 xl:grid-cols-2">
-                          <DailyScenarioPanel tone="call" title="CALL Scenario">
-                            <TextField label="Support / Reclaim Level" value={row.callSupportReclaimLevel} onChange={(value) => onUpdateRow(row.id, { callSupportReclaimLevel: value })} />
-                            <TextareaField label="Entry Trigger" value={row.callEntryTrigger} onChange={(value) => onUpdateRow(row.id, { callEntryTrigger: value })} />
-                            <TextField label="First Resistance / Target" value={row.callFirstResistanceTarget} onChange={(value) => onUpdateRow(row.id, { callFirstResistanceTarget: value })} />
-                            <TextField label="Technical Invalidation" value={row.callTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { callTechnicalInvalidation: value })} />
-                            <TextareaField label="CALL Plan Notes" value={row.callPlanNotes} onChange={(value) => onUpdateRow(row.id, { callPlanNotes: value })} />
-                            <RiskRewardHelper row={row} kind="call" onUpdateRow={(patch) => onUpdateRow(row.id, patch)} />
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <DailyScenarioPanel tone="call" title="CALL / LONG">
+                            <TextareaField label="Entry Condition" value={row.callEntryTrigger} className="h-[190px] min-h-[190px] resize-y" onChange={(value) => onUpdateRow(row.id, { callEntryTrigger: value })} />
+                            <TextField label="Invalidation" value={row.callTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { callTechnicalInvalidation: value })} />
                           </DailyScenarioPanel>
 
-                          <DailyScenarioPanel tone="put" title="PUT Scenario">
-                            <TextField label="Resistance / Rejection Level" value={row.putResistanceRejectionLevel} onChange={(value) => onUpdateRow(row.id, { putResistanceRejectionLevel: value })} />
-                            <TextareaField label="Entry Trigger" value={row.putEntryTrigger} onChange={(value) => onUpdateRow(row.id, { putEntryTrigger: value })} />
-                            <TextField label="First Support / Target" value={row.putFirstSupportTarget} onChange={(value) => onUpdateRow(row.id, { putFirstSupportTarget: value })} />
-                            <TextField label="Technical Invalidation" value={row.putTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { putTechnicalInvalidation: value })} />
-                            <TextareaField label="PUT Plan Notes" value={row.putPlanNotes} onChange={(value) => onUpdateRow(row.id, { putPlanNotes: value })} />
-                            <RiskRewardHelper row={row} kind="put" onUpdateRow={(patch) => onUpdateRow(row.id, patch)} />
+                          <DailyScenarioPanel tone="put" title="PUT / SHORT">
+                            <TextareaField label="Entry Condition" value={row.putEntryTrigger} className="h-[190px] min-h-[190px] resize-y" onChange={(value) => onUpdateRow(row.id, { putEntryTrigger: value })} />
+                            <TextField label="Invalidation" value={row.putTechnicalInvalidation} onChange={(value) => onUpdateRow(row.id, { putTechnicalInvalidation: value })} />
                           </DailyScenarioPanel>
-                        </div>
-                      </DailyTradePlanSection>
-
-                      <DailyTradePlanSection title="Trade Validator Checklist">
-                        <p className="text-xs text-slate-500">Manual planning checklist only. It does not receive live TradingView data or verify market conditions automatically.</p>
-                        <div className="mt-4 grid gap-4 xl:grid-cols-2">
-                          <ChecklistPanel
-                            title="CALL checklist"
-                            tone="call"
-                            items={callChecklistItems}
-                            checklist={row.callChecklist}
-                            onChange={(key, checked) => onUpdateRow(row.id, { callChecklist: { ...row.callChecklist, [key]: checked } })}
-                          />
-                          <ChecklistPanel
-                            title="PUT checklist"
-                            tone="put"
-                            items={putChecklistItems}
-                            checklist={row.putChecklist}
-                            onChange={(key, checked) => onUpdateRow(row.id, { putChecklist: { ...row.putChecklist, [key]: checked } })}
-                          />
-                        </div>
-                      </DailyTradePlanSection>
-
-                      <DailyTradePlanSection title="Risk & References">
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                          <TextField label="Maximum Risk" value={row.maximumRisk} onChange={(value) => onUpdateRow(row.id, { maximumRisk: value, riskPlan: value })} />
-                          <TextField label="Maximum Trades" value={row.maximumTrades} onChange={(value) => onUpdateRow(row.id, { maximumTrades: value })} />
-                          <TextField label="Stop After Consecutive Losses" value={row.stopAfterConsecutiveLosses} onChange={(value) => onUpdateRow(row.id, { stopAfterConsecutiveLosses: value })} />
-                          <TextField label="Minimum RR" value={row.minimumRr} onChange={(value) => onUpdateRow(row.id, { minimumRr: value })} />
-                          <div className="md:col-span-2 xl:col-span-4">
-                            <TextareaField label="Additional Notes" value={row.additionalNotes} onChange={(value) => onUpdateRow(row.id, { additionalNotes: value })} />
-                          </div>
                         </div>
                       </DailyTradePlanSection>
                     </div>
@@ -982,69 +838,9 @@ function DailyTradePlanSection({ title, children }: { title: string; children: R
 
 function DailyScenarioPanel({ tone, title, children }: { tone: DailyScenarioKind; title: string; children: ReactNode }) {
   return (
-    <details className={cn("rounded-3xl border p-4 open:space-y-4", tone === "call" ? "border-emerald-300/20 bg-emerald-400/[0.04]" : "border-rose-300/20 bg-rose-400/[0.04]")} open>
-      <summary className={cn("cursor-pointer text-sm font-semibold", tone === "call" ? "text-emerald-200" : "text-rose-100")}>{title}</summary>
-      <div className="grid gap-4 md:grid-cols-2">{children}</div>
-    </details>
-  );
-}
-
-function ScenarioStatusPill({ label, status, detail }: { label: string; status: DailyScenarioStatus; detail: string }) {
-  return (
-    <span className={cn("inline-flex max-w-full flex-col rounded-2xl border px-3 py-2 text-xs", scenarioStatusClass(status))}>
-      <span className="font-bold">{label}: {status}</span>
-      <span className="mt-1 text-[11px] opacity-80">{detail}</span>
-    </span>
-  );
-}
-
-function ChecklistPanel({
-  title,
-  tone,
-  items,
-  checklist,
-  onChange
-}: {
-  title: string;
-  tone: DailyScenarioKind;
-  items: typeof callChecklistItems | typeof putChecklistItems;
-  checklist: DailyJournalWatchlistRow["callChecklist"];
-  onChange: (key: keyof DailyJournalWatchlistRow["callChecklist"], checked: boolean) => void;
-}) {
-  return (
     <div className={cn("rounded-3xl border p-4", tone === "call" ? "border-emerald-300/20 bg-emerald-400/[0.04]" : "border-rose-300/20 bg-rose-400/[0.04]")}>
       <h5 className={cn("text-sm font-semibold", tone === "call" ? "text-emerald-200" : "text-rose-100")}>{title}</h5>
-      <div className="mt-3 grid gap-2">
-        {items.map(([key, label]) => (
-          <label key={key} className={cn("flex items-start gap-3 rounded-2xl border px-3 py-2 text-sm", checklist[key] ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-100" : "border-white/10 bg-white/[0.03] text-slate-300")}>
-            <input type="checkbox" checked={checklist[key]} onChange={(event) => onChange(key, event.target.checked)} className="mt-1 h-4 w-4 accent-emerald-400" />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function RiskRewardHelper({ row, kind, onUpdateRow }: { row: DailyJournalWatchlistRow; kind: DailyScenarioKind; onUpdateRow: (patch: Partial<DailyJournalWatchlistRow>) => void }) {
-  const data = calculateScenarioR(row, kind);
-  const entryKey = kind === "call" ? "callEntryPrice" : "putEntryPrice";
-  const stopKey = kind === "call" ? "callStopPrice" : "putStopPrice";
-  const targetKey = kind === "call" ? "callFirstTargetPrice" : "putFirstTargetPrice";
-
-  return (
-    <div className="rounded-3xl border border-white/10 bg-black/10 p-4 md:col-span-2">
-      <div className="grid gap-4 md:grid-cols-3">
-        <TextField label="Entry price" value={String(row[entryKey] ?? "")} onChange={(value) => onUpdateRow({ [entryKey]: value } as Partial<DailyJournalWatchlistRow>)} />
-        <TextField label="Stop price" value={String(row[stopKey] ?? "")} onChange={(value) => onUpdateRow({ [stopKey]: value } as Partial<DailyJournalWatchlistRow>)} />
-        <TextField label="First target price" value={String(row[targetKey] ?? "")} onChange={(value) => onUpdateRow({ [targetKey]: value } as Partial<DailyJournalWatchlistRow>)} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">Risk: {data.valid ? data.risk.toFixed(2) : "--"}</span>
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">Reward: {data.valid ? data.reward.toFixed(2) : "--"}</span>
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">R: {data.valid ? data.multiple.toFixed(2) : "--"}</span>
-        <span className={cn("rounded-full border px-3 py-1 font-semibold", data.valid && data.multiple >= 2 ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-100" : data.complete ? "border-rose-300/30 bg-rose-400/10 text-rose-100" : "border-white/10 bg-white/[0.04] text-slate-300")}>{data.message}</span>
-      </div>
+      <div className="mt-4 grid gap-4">{children}</div>
     </div>
   );
 }
@@ -1069,11 +865,11 @@ function TextField({ label, value, onChange, placeholder }: { label: string; val
   );
 }
 
-function TextareaField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function TextareaField({ label, value, onChange, className }: { label: string; value: string; onChange: (value: string) => void; className?: string }) {
   return (
     <div>
       <label className="label">{label}</label>
-      <textarea className="field min-h-28" value={value} onChange={(event) => onChange(event.target.value)} />
+      <textarea className={cn("field min-h-28 resize-y", className)} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

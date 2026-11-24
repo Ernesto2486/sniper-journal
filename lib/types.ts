@@ -90,6 +90,20 @@ export type JournalChecklistKey =
   | "aPlusSetup"
   | "rrMinimum";
 
+export type DailyPreparationChecklist = {
+  directionalBias: boolean;
+  keyLevelsIdentified: boolean;
+  setupKnown: boolean;
+  riskAndLimitsDefined: boolean;
+  emotionallyReady: boolean;
+};
+
+export type DailyEndOfDayReflection = {
+  whatWentWell: string;
+  whatCouldImprove: string;
+  lessonForTomorrow: string;
+};
+
 export type DailyJournalAttachment = {
   id: string;
   type: "tradingview" | "image";
@@ -170,6 +184,9 @@ export interface DailyJournalRecord {
   checklist: Record<JournalChecklistKey, boolean>;
   checklistScore: number;
   tradeStatus: "NO TRADE" | "A+ TRADE READY";
+  preparationChecklist: DailyPreparationChecklist;
+  endOfDayReflection: DailyEndOfDayReflection;
+  dailyDisciplineScore: number | null;
   attachments: DailyJournalAttachment[];
   dailyWatchlist: DailyJournalWatchlistRow[];
   todaysFocus: string[];
