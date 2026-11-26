@@ -229,6 +229,8 @@ create table if not exists public.weekly_plans (
   max_weekly_risk text not null default '',
   daily_max_loss text not null default '',
   psychology_focus text not null default '',
+  trading_rules_and_setups text not null default '',
+  market_outlook text not null default '',
   rules_for_week text not null default '',
   allowed_setups text not null default '',
   setups_to_avoid text not null default '',
@@ -247,6 +249,8 @@ create table if not exists public.weekly_plans (
 
 alter table public.weekly_plans add column if not exists high_impact_events text not null default '';
 alter table public.weekly_plans add column if not exists earnings_to_watch text not null default '';
+alter table public.weekly_plans add column if not exists trading_rules_and_setups text not null default '';
+alter table public.weekly_plans add column if not exists market_outlook text not null default '';
 alter table public.weekly_plans add column if not exists market_themes text not null default '';
 alter table public.weekly_plans add column if not exists bullish_catalysts text not null default '';
 alter table public.weekly_plans add column if not exists bearish_catalysts text not null default '';

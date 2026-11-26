@@ -230,6 +230,8 @@ export type WeeklyPlanWatchlistRow = {
   tradeIdea: string;
   invalidationLevel: string;
   triggerEntryPlan: string;
+  callEntryConditions: string;
+  putEntryConditions: string;
 };
 
 export interface WeeklyPlanRecord {
@@ -241,6 +243,8 @@ export interface WeeklyPlanRecord {
   maxWeeklyRisk: string;
   dailyMaxLoss: string;
   psychologyFocus: string;
+  tradingRulesAndSetups: string;
+  marketOutlook: string;
   rulesForWeek: string;
   allowedSetups: string;
   setupsToAvoid: string;

@@ -325,7 +325,9 @@ function normalizeWatchlistRow(row: unknown): WeeklyPlanWatchlistRow {
     screenshotLink: String(item.screenshotLink ?? ""),
     tradeIdea: String(item.tradeIdea ?? ""),
     invalidationLevel: String(item.invalidationLevel ?? ""),
-    triggerEntryPlan: String(item.triggerEntryPlan ?? "")
+    triggerEntryPlan: String(item.triggerEntryPlan ?? ""),
+    callEntryConditions: String(item.callEntryConditions ?? ""),
+    putEntryConditions: String(item.putEntryConditions ?? "")
   };
 }
 function mapWeeklyPlan(row: Record<string, unknown>): WeeklyPlanRecord {
@@ -338,6 +340,8 @@ function mapWeeklyPlan(row: Record<string, unknown>): WeeklyPlanRecord {
     maxWeeklyRisk: String(row.max_weekly_risk ?? ""),
     dailyMaxLoss: String(row.daily_max_loss ?? ""),
     psychologyFocus: String(row.psychology_focus ?? ""),
+    tradingRulesAndSetups: String(row.trading_rules_and_setups ?? ""),
+    marketOutlook: String(row.market_outlook ?? ""),
     rulesForWeek: String(row.rules_for_week ?? ""),
     allowedSetups: String(row.allowed_setups ?? ""),
     setupsToAvoid: String(row.setups_to_avoid ?? ""),
@@ -399,6 +403,8 @@ export async function saveWeeklyPlanAction(input: SaveWeeklyPlanInput) {
     max_weekly_risk: input.maxWeeklyRisk,
     daily_max_loss: input.dailyMaxLoss,
     psychology_focus: input.psychologyFocus,
+    trading_rules_and_setups: input.tradingRulesAndSetups,
+    market_outlook: input.marketOutlook,
     rules_for_week: input.rulesForWeek,
     allowed_setups: input.allowedSetups,
     setups_to_avoid: input.setupsToAvoid,

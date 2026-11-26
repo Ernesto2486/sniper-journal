@@ -11,7 +11,7 @@ import { TradeTable } from "@/components/trade-table";
 import { useLanguage } from "@/components/language-provider";
 import { browserDateKey } from "@/lib/timezone";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
-import type { Language } from "@/lib/i18n";
+import { translateExact, type Language } from "@/lib/i18n";
 import type { DailyJournalRecord, DailyJournalWatchlistRow, TradeRecord, TradingAccount, WeeklyPlanBias, WeeklyPlanRecord, WeeklyPlanWatchlistRow, WeeklyReviewRecord } from "@/lib/types";
 
 const moods = [
@@ -52,7 +52,9 @@ function emptyWatchlistRow(): WeeklyPlanWatchlistRow {
     screenshotLink: "",
     tradeIdea: "",
     invalidationLevel: "",
-    triggerEntryPlan: ""
+    triggerEntryPlan: "",
+    callEntryConditions: "",
+    putEntryConditions: ""
   };
 }
 
@@ -66,6 +68,8 @@ function emptyWeeklyPlan(weekStartDate: string, accountId: string | null): Weekl
     maxWeeklyRisk: "",
     dailyMaxLoss: "",
     psychologyFocus: "",
+    tradingRulesAndSetups: "",
+    marketOutlook: "",
     rulesForWeek: "",
     allowedSetups: "",
     setupsToAvoid: "",
@@ -398,10 +402,16 @@ export function JournalClient({
   }
 
   function addWatchlistRow() {
-    updateWeeklyPlan({ watchlist: [...weeklyPlan.watchlist, emptyWatchlistRow()] });
+    const row = emptyWatchlistRow();
+    updateWeeklyPlan({ watchlist: [...weeklyPlan.watchlist, row] });
+    return row.id;
   }
 
   function removeWatchlistRow(rowId: string) {
+    const row = weeklyPlan.watchlist.find((item) => item.id === rowId);
+    if (row && Object.entries(row).some(([key, value]) => key !== "id" && typeof value === "string" && value.trim())) {
+      if (!window.confirm(translateExact("Remove this asset and its saved details from the weekly plan?", language))) return;
+    }
     updateWeeklyPlan({ watchlist: weeklyPlan.watchlist.filter((row) => row.id !== rowId) });
   }
 
@@ -1025,29 +1035,37 @@ type WeeklyPlanPanelProps = {
   onNextWeek: () => void;
   onWeekChange: (date: string) => void;
   onUpdate: (patch: Partial<WeeklyPlanRecord>) => void;
-  onAddWatchlistRow: () => void;
+  onAddWatchlistRow: () => string;
   onUpdateWatchlistRow: (rowId: string, patch: Partial<WeeklyPlanWatchlistRow>) => void;
   onRemoveWatchlistRow: (rowId: string) => void;
 };
 
-const weeklyPlanFields: { key: keyof WeeklyPlanRecord; label: string; textarea?: boolean }[] = [
-  { key: "mainGoal", label: "Main goal of the week" },
-  { key: "maxWeeklyRisk", label: "Max weekly risk" },
-  { key: "dailyMaxLoss", label: "Daily max loss" },
-  { key: "psychologyFocus", label: "Psychology focus" },
-  { key: "rulesForWeek", label: "Rules for the week", textarea: true },
-  { key: "allowedSetups", label: "Allowed setups", textarea: true },
-  { key: "setupsToAvoid", label: "Setups to avoid", textarea: true },
-  { key: "stopTradingConditions", label: "What would make me stop trading this week?", textarea: true }
-];
+function WeeklyPlanCollapsibleSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const contentId = `weekly-plan-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
-const weeklyNewsFields: { key: keyof WeeklyPlanRecord; label: string }[] = [
-  { key: "highImpactEvents", label: "High Impact Events" },
-  { key: "earningsToWatch", label: "Earnings To Watch" },
-  { key: "marketThemes", label: "Market Themes" },
-  { key: "bullishCatalysts", label: "Bullish Catalysts" },
-  { key: "bearishCatalysts", label: "Bearish Catalysts" }
-];
+  return (
+    <section className="panel self-start p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h3 className="text-xl font-semibold">{title}</h3>
+          <p className="mt-2 text-sm text-slate-400">{description}</p>
+        </div>
+        <button
+          type="button"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
+          aria-expanded={isExpanded}
+          aria-controls={contentId}
+          onClick={() => setIsExpanded((expanded) => !expanded)}
+        >
+          {isExpanded ? "Collapse" : "Expand"}
+          <ChevronDown className={cn("h-4 w-4 text-emerald-300 transition-transform", isExpanded && "rotate-180")} />
+        </button>
+      </div>
+      {isExpanded ? <div id={contentId} className="mt-5">{children}</div> : null}
+    </section>
+  );
+}
 
 function WeeklyPlanPanel({
   accounts,
@@ -1073,6 +1091,17 @@ function WeeklyPlanPanel({
   const watchlistMainSetup = weeklyPlan.watchlist.find((row) => row.mainSetup.trim())?.mainSetup;
   const hasMainSetup = Boolean(watchlistMainSetup || weeklyPlan.allowedSetups);
   const mainSetup = watchlistMainSetup || weeklyPlan.allowedSetups || "Not set";
+  const hasLegacyNews = Boolean(
+    weeklyPlan.marketThemes.trim() ||
+    weeklyPlan.bullishCatalysts.trim() ||
+    weeklyPlan.bearishCatalysts.trim() ||
+    weeklyPlan.weeklyNotes.trim()
+  );
+  const hasLegacyPlan = Boolean(
+    weeklyPlan.rulesForWeek.trim() ||
+    weeklyPlan.allowedSetups.trim() ||
+    weeklyPlan.setupsToAvoid.trim()
+  );
 
   function toggleExpanded(rowId: string) {
     setExpandedRows((current) => {
@@ -1093,7 +1122,7 @@ function WeeklyPlanPanel({
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Weekly plan</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight">{formatWeekRange(selectedWeekStart, weekEnd, language)}</h2>
-            <p className="mt-3 text-slate-400">Set the plan before the week starts, then trade inside the lines.</p>
+            <p className="mt-3 text-slate-400">Plan the week. Trade with discipline.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <select className="field h-11 min-w-56" value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}>
@@ -1115,12 +1144,13 @@ function WeeklyPlanPanel({
 
       <section className="panel p-6">
         <h3 className="text-xl font-semibold">Weekly Plan Summary</h3>
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <PlanSummaryItem label="Goal" value={weeklyPlan.mainGoal || "Not set"} systemValue={!weeklyPlan.mainGoal} />
-          <PlanSummaryItem label="Focus assets" value={focusAssets} systemValue={focusAssetNames.length === 0} />
-          <PlanSummaryItem label="Main setup" value={mainSetup} systemValue={!hasMainSetup} />
-          <PlanSummaryItem label="Max risk" value={weeklyPlan.maxWeeklyRisk || "Not set"} systemValue={!weeklyPlan.maxWeeklyRisk} />
-          <PlanSummaryItem label="Psychology focus" value={weeklyPlan.psychologyFocus || "Not set"} systemValue={!weeklyPlan.psychologyFocus} />
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+          <PlanSummaryItem label="Weekly Goal" value={weeklyPlan.mainGoal || "Not set"} preserveValue={Boolean(weeklyPlan.mainGoal)} />
+          <PlanSummaryItem label="Focus Assets" value={focusAssets} preserveValue={focusAssetNames.length > 0} />
+          <PlanSummaryItem label="Main Setup" value={mainSetup} preserveValue={hasMainSetup} />
+          <PlanSummaryItem label="Weekly Bias" value={weeklyPlan.weeklyBias} />
+          <PlanSummaryItem label="Max Weekly Risk" value={weeklyPlan.maxWeeklyRisk || "Not set"} preserveValue={Boolean(weeklyPlan.maxWeeklyRisk)} />
+          <PlanSummaryItem label="Psychology Focus" value={weeklyPlan.psychologyFocus || "Not set"} preserveValue={Boolean(weeklyPlan.psychologyFocus)} />
         </div>
       </section>
 
@@ -1128,37 +1158,45 @@ function WeeklyPlanPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-xl font-semibold">Weekly Watchlist</h3>
-            <p className="mt-2 text-sm text-slate-400">Assets, bias, zones, setup, and risk plan for the selected week.</p>
+            <p className="mt-2 text-sm text-slate-400">Plan key levels, setups, and conditional entries for each focus asset.</p>
           </div>
-          <button type="button" className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950" onClick={onAddWatchlistRow}>+ Add Asset</button>
+          <button
+            type="button"
+            className="rounded-full bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950"
+            onClick={() => {
+              const rowId = onAddWatchlistRow();
+              setExpandedRows((current) => new Set(current).add(rowId));
+            }}
+          >
+            + Add Asset
+          </button>
         </div>
 
         {weeklyPlan.watchlist.length ? (
           <div className="mt-5 space-y-3">
             {weeklyPlan.watchlist.map((row) => {
               const isExpanded = expandedRows.has(row.id);
+              const biasTone = row.bias === "Bullish"
+                ? "border-emerald-300/25 bg-emerald-400/10 text-emerald-200"
+                : row.bias === "Bearish"
+                  ? "border-rose-300/25 bg-rose-400/10 text-rose-200"
+                  : "border-white/10 bg-white/5 text-slate-300";
+              const hasLegacyDetails = Boolean(
+                row.riskPlan.trim() ||
+                row.notes.trim() ||
+                row.screenshotLink.trim() ||
+                row.invalidationLevel.trim() ||
+                row.triggerEntryPlan.trim()
+              );
+
               return (
-                <div key={row.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-400/25">
-                  <div className="grid gap-3 lg:grid-cols-[1fr_160px_1.4fr_1fr_auto] lg:items-start">
-                    <div>
-                      <label className="label">Asset / Symbol</label>
-                      <input className="field" value={row.symbol} onChange={(event) => onUpdateWatchlistRow(row.id, { symbol: event.target.value })} />
+                <article key={row.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-400/25">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-3">
+                      <span className="truncate text-base font-semibold text-slate-100" data-i18n-skip={row.symbol ? "" : undefined}>{row.symbol || "New Asset"}</span>
+                      <span className={cn("rounded-full border px-3 py-1 text-xs font-semibold", biasTone)}>{row.bias}</span>
                     </div>
-                    <div>
-                      <label className="label">Bias</label>
-                      <select className="field" value={row.bias} onChange={(event) => onUpdateWatchlistRow(row.id, { bias: event.target.value as WeeklyPlanBias })}>
-                        {planBiasOptions.map((bias) => <option key={bias} value={bias}>{bias}</option>)}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="label">Key Levels / Zones</label>
-                      <textarea className="field min-h-24" value={row.keyLevels} onChange={(event) => onUpdateWatchlistRow(row.id, { keyLevels: event.target.value })} />
-                    </div>
-                    <div>
-                      <label className="label">Main Setup</label>
-                      <input className="field" value={row.mainSetup} onChange={(event) => onUpdateWatchlistRow(row.id, { mainSetup: event.target.value })} />
-                    </div>
-                    <div className="flex flex-wrap gap-2 lg:pt-8">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
@@ -1166,51 +1204,74 @@ function WeeklyPlanPanel({
                         aria-expanded={isExpanded}
                       >
                         <ChevronDown className={cn("h-4 w-4 text-emerald-300 transition-transform duration-300", isExpanded && "rotate-180")} />
-                        Details
+                        {isExpanded ? "Collapse" : "Expand"}
                       </button>
                       <button type="button" className="rounded-full border border-rose-300/30 bg-rose-400/10 px-4 py-2 text-sm font-semibold text-rose-100" onClick={() => onRemoveWatchlistRow(row.id)}>Remove</button>
                     </div>
                   </div>
 
-                  <div className={cn("grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out", isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
-                    <div className="min-h-0">
-                      <div className="mt-4 rounded-3xl border border-white/10 bg-slate-950/30 p-4">
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                          <div>
-                            <label className="label">Risk Plan</label>
-                            <textarea className="field min-h-28" value={row.riskPlan} onChange={(event) => onUpdateWatchlistRow(row.id, { riskPlan: event.target.value })} />
-                          </div>
-                          <div>
-                            <label className="label">Notes</label>
-                            <textarea className="field min-h-28" value={row.tradeIdea} onChange={(event) => onUpdateWatchlistRow(row.id, { tradeIdea: event.target.value })} />
-                          </div>
-                          <div>
-                            <label className="label">TradingView Link</label>
-                            <input className="field" value={row.chartLink} onChange={(event) => onUpdateWatchlistRow(row.id, { chartLink: event.target.value })} />
-                            {row.chartLink ? <a className="mt-2 block text-xs font-semibold text-emerald-300" href={row.chartLink} target="_blank" rel="noreferrer">Open TradingView</a> : null}
-                          </div>
-                          <div>
-                            <label className="label">Screenshot Link</label>
-                            <input className="field" value={row.screenshotLink} onChange={(event) => onUpdateWatchlistRow(row.id, { screenshotLink: event.target.value })} />
-                            {row.screenshotLink ? <a className="mt-2 block text-xs font-semibold text-emerald-300" href={row.screenshotLink} target="_blank" rel="noreferrer">Open screenshot</a> : null}
-                          </div>
-                          <div>
-                            <label className="label">Trigger / Entry Plan</label>
-                            <textarea className="field min-h-28" value={row.triggerEntryPlan} onChange={(event) => onUpdateWatchlistRow(row.id, { triggerEntryPlan: event.target.value })} />
-                          </div>
-                          <div>
-                            <label className="label">Invalidation Level</label>
-                            <input className="field" value={row.invalidationLevel} onChange={(event) => onUpdateWatchlistRow(row.id, { invalidationLevel: event.target.value })} />
-                          </div>
-                          <div className="md:col-span-2 xl:col-span-3">
-                            <label className="label">Additional Notes</label>
-                            <textarea className="field min-h-28" value={row.notes} onChange={(event) => onUpdateWatchlistRow(row.id, { notes: event.target.value })} />
-                          </div>
-                        </div>
+                  {isExpanded ? (
+                    <div className="mt-5 space-y-5">
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <TextField label="Asset / Symbol" value={row.symbol} onChange={(symbol) => onUpdateWatchlistRow(row.id, { symbol })} />
+                        <SelectField label="Bias" value={row.bias} options={planBiasOptions} onChange={(bias) => onUpdateWatchlistRow(row.id, { bias: bias as WeeklyPlanBias })} />
+                        <TextField label="Main Setup" value={row.mainSetup} onChange={(mainSetup) => onUpdateWatchlistRow(row.id, { mainSetup })} />
                       </div>
+
+                      <TextareaField
+                        label="Key Levels / Zones"
+                        value={row.keyLevels}
+                        className="min-h-[150px]"
+                        onChange={(keyLevels) => onUpdateWatchlistRow(row.id, { keyLevels })}
+                      />
+                      <TextareaField
+                        label="Notes"
+                        value={row.tradeIdea}
+                        className="min-h-[300px]"
+                        onChange={(tradeIdea) => onUpdateWatchlistRow(row.id, { tradeIdea })}
+                      />
+
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <DailyScenarioPanel tone="call" title="CALL / LONG">
+                          <TextareaField
+                            label="Entry Conditions"
+                            value={row.callEntryConditions}
+                            className="min-h-[150px]"
+                            onChange={(callEntryConditions) => onUpdateWatchlistRow(row.id, { callEntryConditions })}
+                          />
+                          <p className="text-xs text-slate-400">Include entry conditions, confirmation, and invalidation.</p>
+                        </DailyScenarioPanel>
+                        <DailyScenarioPanel tone="put" title="PUT / SHORT">
+                          <TextareaField
+                            label="Entry Conditions"
+                            value={row.putEntryConditions}
+                            className="min-h-[150px]"
+                            onChange={(putEntryConditions) => onUpdateWatchlistRow(row.id, { putEntryConditions })}
+                          />
+                          <p className="text-xs text-slate-400">Include entry conditions, confirmation, and invalidation.</p>
+                        </DailyScenarioPanel>
+                      </div>
+
+                      <div>
+                        <TextField label="TradingView Link" value={row.chartLink} onChange={(chartLink) => onUpdateWatchlistRow(row.id, { chartLink })} />
+                        {row.chartLink ? <a className="mt-2 inline-block text-xs font-semibold text-emerald-300" href={row.chartLink} target="_blank" rel="noreferrer">Open TradingView</a> : null}
+                      </div>
+
+                      {hasLegacyDetails ? (
+                        <details className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                          <summary className="cursor-pointer text-sm font-semibold text-slate-300">Legacy Details</summary>
+                          <div className="mt-4 grid gap-4 md:grid-cols-2">
+                            {row.riskPlan.trim() ? <TextareaField label="Risk Plan" value={row.riskPlan} onChange={(riskPlan) => onUpdateWatchlistRow(row.id, { riskPlan })} /> : null}
+                            {row.screenshotLink.trim() ? <TextField label="Screenshot Link" value={row.screenshotLink} onChange={(screenshotLink) => onUpdateWatchlistRow(row.id, { screenshotLink })} /> : null}
+                            {row.triggerEntryPlan.trim() ? <TextareaField label="Trigger / Entry Plan" value={row.triggerEntryPlan} onChange={(triggerEntryPlan) => onUpdateWatchlistRow(row.id, { triggerEntryPlan })} /> : null}
+                            {row.invalidationLevel.trim() ? <TextField label="Invalidation Level" value={row.invalidationLevel} onChange={(invalidationLevel) => onUpdateWatchlistRow(row.id, { invalidationLevel })} /> : null}
+                            {row.notes.trim() ? <TextareaField label="Additional Notes" value={row.notes} onChange={(notes) => onUpdateWatchlistRow(row.id, { notes })} /> : null}
+                          </div>
+                        </details>
+                      ) : null}
                     </div>
-                  </div>
-                </div>
+                  ) : null}
+                </article>
               );
             })}
           </div>
@@ -1221,59 +1282,72 @@ function WeeklyPlanPanel({
         )}
       </section>
 
-      <section className="panel p-6">
-        <div>
-          <h3 className="text-xl font-semibold">Weekly News &amp; Catalysts</h3>
-          <p className="mt-2 text-sm text-slate-400">Track scheduled events, earnings, themes, and directional catalysts for the selected week.</p>
-        </div>
-        <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {weeklyNewsFields.map((field) => (
-            <div key={field.key}>
-              <label className="label">{field.label}</label>
-              <textarea
-                className="field min-h-32"
-                value={String(weeklyPlan[field.key] ?? "")}
-                onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)}
-              />
-            </div>
-          ))}
-          <div>
+      <WeeklyPlanCollapsibleSection
+        title="Weekly News & Catalysts"
+        description="Track key events and your outlook for the selected week."
+      >
+        <div className="grid gap-5 md:grid-cols-2">
+          <TextareaField label="High-Impact Events" value={weeklyPlan.highImpactEvents} onChange={(highImpactEvents) => onUpdate({ highImpactEvents })} />
+          <TextareaField label="Earnings to Watch" value={weeklyPlan.earningsToWatch} onChange={(earningsToWatch) => onUpdate({ earningsToWatch })} />
+          <div className="md:col-span-2">
+            <TextareaField label="Market Outlook" value={weeklyPlan.marketOutlook} className="min-h-[150px]" onChange={(marketOutlook) => onUpdate({ marketOutlook })} />
+          </div>
+          <div className="md:col-span-2">
             <label className="label">Weekly Bias</label>
             <select className="field" value={weeklyPlan.weeklyBias} onChange={(event) => onUpdate({ weeklyBias: event.target.value as WeeklyPlanBias })}>
               {planBiasOptions.map((bias) => <option key={bias} value={bias}>{bias}</option>)}
             </select>
           </div>
-          <div className="md:col-span-2 xl:col-span-3">
-            <label className="label">Weekly Notes</label>
-            <textarea className="field min-h-32" value={weeklyPlan.weeklyNotes} onChange={(event) => onUpdate({ weeklyNotes: event.target.value })} />
+        </div>
+        {hasLegacyNews ? (
+          <details className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-300">Legacy Details</summary>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {weeklyPlan.marketThemes.trim() ? <TextareaField label="Market Themes" value={weeklyPlan.marketThemes} onChange={(marketThemes) => onUpdate({ marketThemes })} /> : null}
+              {weeklyPlan.bullishCatalysts.trim() ? <TextareaField label="Bullish Catalysts" value={weeklyPlan.bullishCatalysts} onChange={(bullishCatalysts) => onUpdate({ bullishCatalysts })} /> : null}
+              {weeklyPlan.bearishCatalysts.trim() ? <TextareaField label="Bearish Catalysts" value={weeklyPlan.bearishCatalysts} onChange={(bearishCatalysts) => onUpdate({ bearishCatalysts })} /> : null}
+              {weeklyPlan.weeklyNotes.trim() ? <TextareaField label="Weekly Notes" value={weeklyPlan.weeklyNotes} onChange={(weeklyNotes) => onUpdate({ weeklyNotes })} /> : null}
+            </div>
+          </details>
+        ) : null}
+      </WeeklyPlanCollapsibleSection>
+
+      <WeeklyPlanCollapsibleSection
+        title="Trading Plan"
+        description="Set clear goals, risk limits, and rules before the week begins."
+      >
+        <div className="grid gap-5 md:grid-cols-2">
+          <TextField label="Main Weekly Goal" value={weeklyPlan.mainGoal} onChange={(mainGoal) => onUpdate({ mainGoal })} />
+          <TextField label="Psychology Focus" value={weeklyPlan.psychologyFocus} onChange={(psychologyFocus) => onUpdate({ psychologyFocus })} />
+          <TextField label="Max Weekly Risk" value={weeklyPlan.maxWeeklyRisk} onChange={(maxWeeklyRisk) => onUpdate({ maxWeeklyRisk })} />
+          <TextField label="Daily Max Loss" value={weeklyPlan.dailyMaxLoss} onChange={(dailyMaxLoss) => onUpdate({ dailyMaxLoss })} />
+          <div className="md:col-span-2">
+            <TextareaField label="Trading Rules & Allowed Setups" value={weeklyPlan.tradingRulesAndSetups} className="min-h-[150px]" onChange={(tradingRulesAndSetups) => onUpdate({ tradingRulesAndSetups })} />
+          </div>
+          <div className="md:col-span-2">
+            <TextareaField label="When Should I Stop Trading?" value={weeklyPlan.stopTradingConditions} className="min-h-[150px]" onChange={(stopTradingConditions) => onUpdate({ stopTradingConditions })} />
           </div>
         </div>
-      </section>
-
-      <section className="panel p-6">
-        <h3 className="text-xl font-semibold">Trading Plan</h3>
-        <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {weeklyPlanFields.map((field) => (
-            <div key={field.key} className={field.textarea ? "md:col-span-2" : undefined}>
-              <label className="label">{field.label}</label>
-              {field.textarea ? (
-                <textarea className="field min-h-32" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
-              ) : (
-                <input className="field" value={String(weeklyPlan[field.key] ?? "")} onChange={(event) => onUpdate({ [field.key]: event.target.value } as Partial<WeeklyPlanRecord>)} />
-              )}
+        {hasLegacyPlan ? (
+          <details className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-300">Legacy Details</summary>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {weeklyPlan.rulesForWeek.trim() ? <TextareaField label="Rules for the Week" value={weeklyPlan.rulesForWeek} onChange={(rulesForWeek) => onUpdate({ rulesForWeek })} /> : null}
+              {weeklyPlan.allowedSetups.trim() ? <TextareaField label="Allowed Setups" value={weeklyPlan.allowedSetups} onChange={(allowedSetups) => onUpdate({ allowedSetups })} /> : null}
+              {weeklyPlan.setupsToAvoid.trim() ? <TextareaField label="Setups to Avoid" value={weeklyPlan.setupsToAvoid} onChange={(setupsToAvoid) => onUpdate({ setupsToAvoid })} /> : null}
             </div>
-          ))}
-        </div>
-      </section>
+          </details>
+        ) : null}
+      </WeeklyPlanCollapsibleSection>
     </div>
   );
 }
 
-function PlanSummaryItem({ label, value, systemValue }: { label: string; value: string; systemValue: boolean }) {
+function PlanSummaryItem({ label, value, preserveValue = false }: { label: string; value: string; preserveValue?: boolean }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-      <p className="mt-2 text-sm font-semibold text-slate-200" data-i18n-skip={!systemValue ? "" : undefined}>{value}</p>
+    <div className="panel flex min-h-28 flex-col justify-between p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+      <p className="mt-3 text-base font-semibold text-slate-100" data-i18n-skip={preserveValue ? "" : undefined}>{value}</p>
     </div>
   );
 }
