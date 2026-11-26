@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, parseISO, startOfMonth, startOfWeek, subMonths, subWeeks } from "date-fns";
+import { es as spanishLocale } from "date-fns/locale";
 import { Activity, AlertTriangle, BatteryLow, ChevronDown, Crosshair, Save, Target, Waves } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { loadJournalAction, loadWeeklyPlanAction, loadWeeklyReviewAction, saveJournalAction, saveWeeklyPlanAction, saveWeeklyReviewAction } from "@/app/(app)/journal/actions";
 import { TradeTable } from "@/components/trade-table";
+import { useLanguage } from "@/components/language-provider";
 import { browserDateKey } from "@/lib/timezone";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
+import type { Language } from "@/lib/i18n";
 import type { DailyJournalRecord, DailyJournalWatchlistRow, TradeRecord, TradingAccount, WeeklyPlanBias, WeeklyPlanRecord, WeeklyPlanWatchlistRow, WeeklyReviewRecord } from "@/lib/types";
 
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const moods = [
   { label: "Calm", icon: Waves },
   { label: "Focused", icon: Target },
@@ -167,7 +169,15 @@ function weekKey(date: Date | string) {
   return format(startOfWeek(typeof date === "string" ? parseISO(date) : date, { weekStartsOn: 1 }), "yyyy-MM-dd");
 }
 
-function buildWeeklyStats(trades: TradeRecord[], weekStartDate: string) {
+function formatJournalDate(date: Date, englishPattern: string, spanishPattern: string, language: Language) {
+  return format(date, language === "es" ? spanishPattern : englishPattern, language === "es" ? { locale: spanishLocale } : {});
+}
+
+function formatWeekRange(startDate: string, endDate: string, language: Language) {
+  return `${formatJournalDate(parseISO(startDate), "MMM d", "d MMM", language)} - ${formatJournalDate(parseISO(endDate), "MMM d, yyyy", "d MMM yyyy", language)}`;
+}
+
+function buildWeeklyStats(trades: TradeRecord[], weekStartDate: string, language: Language) {
   const weekStart = parseISO(weekStartDate);
   const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 });
   const weekTrades = trades.filter((trade) => trade.date >= weekStartDate && trade.date <= format(weekEnd, "yyyy-MM-dd"));
@@ -188,9 +198,10 @@ function buildWeeklyStats(trades: TradeRecord[], weekStartDate: string) {
     weeklyPnl,
     totalTrades: weekTrades.length,
     winRate: weekTrades.length ? (wins / weekTrades.length) * 100 : 0,
-    bestDay: days[0] ? `${format(parseISO(days[0][0]), "EEE MMM d")} (${formatCurrency(days[0][1])})` : "No trades",
-    worstDay: days.at(-1) ? `${format(parseISO(days.at(-1)![0]), "EEE MMM d")} (${formatCurrency(days.at(-1)![1])})` : "No trades",
-    bestSetup: setupsByPnl[0]?.[0] ?? "No setup"
+    bestDay: days[0] ? `${formatJournalDate(parseISO(days[0][0]), "EEE MMM d", "EEE, d MMM", language)} (${formatCurrency(days[0][1])})` : "No trades",
+    worstDay: days.at(-1) ? `${formatJournalDate(parseISO(days.at(-1)![0]), "EEE MMM d", "EEE, d MMM", language)} (${formatCurrency(days.at(-1)![1])})` : "No trades",
+    bestSetup: setupsByPnl[0]?.[0] ?? "No setup",
+    hasBestSetup: setupsByPnl.length > 0
   };
 }
 function emptyJournal(journalDate: string, accountId: string | null): DailyJournalRecord {
@@ -239,6 +250,7 @@ export function JournalClient({
   selectedAccountId: string;
   isDemo: boolean;
 }) {
+  const { language } = useLanguage();
   const router = useRouter();
   const localToday = browserDateKey();
   const localWeekStart = weekKey(localToday);
@@ -267,7 +279,7 @@ export function JournalClient({
   const selectedDayTrades = useMemo(() => filteredTrades.filter((trade) => trade.date === selectedDate), [filteredTrades, selectedDate]);
   const weeklyAccountId = weeklySelectedAccountId === "all" ? null : weeklySelectedAccountId;
   const weeklyFilteredTrades = useMemo(() => weeklySelectedAccountId === "all" ? trades : trades.filter((trade) => trade.tradingAccountId === weeklySelectedAccountId), [trades, weeklySelectedAccountId]);
-  const weeklyStats = useMemo(() => buildWeeklyStats(weeklyFilteredTrades, selectedWeekStart), [weeklyFilteredTrades, selectedWeekStart]);
+  const weeklyStats = useMemo(() => buildWeeklyStats(weeklyFilteredTrades, selectedWeekStart, language), [weeklyFilteredTrades, selectedWeekStart, language]);
   const planAccountId = planSelectedAccountId === "all" ? null : planSelectedAccountId;
   const renderPreparationChecklistItem = ([key, label]: typeof preparationChecklistItems[number]) => {
     const checked = journal.preparationChecklist[key];
@@ -450,7 +462,7 @@ export function JournalClient({
               >
                 <option value="all">All Accounts</option>
                 {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>{account.accountName}</option>
+                  <option key={account.id} value={account.id} data-i18n-skip>{account.accountName}</option>
                 ))}
               </select>
             </div>
@@ -483,11 +495,14 @@ export function JournalClient({
           <aside className="panel h-fit p-5">
           <div className="flex items-center justify-between gap-3">
             <button className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm" onClick={() => setVisibleMonth(subMonths(visibleMonth, 1))}>Previous</button>
-            <h2 className="text-xl font-semibold">{format(visibleMonth, "MMMM yyyy")}</h2>
+            <h2 className="text-xl font-semibold">{formatJournalDate(visibleMonth, "MMMM yyyy", "MMMM yyyy", language)}</h2>
             <button className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm" onClick={() => setVisibleMonth(addMonths(visibleMonth, 1))}>Next</button>
           </div>
           <div className="mt-5 grid grid-cols-7 gap-2 text-center text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            {weekdays.map((day) => <span key={day}>{day}</span>)}
+            {calendarDays.slice(0, 7).map((day) => {
+              const label = formatJournalDate(day, "EEE", "EEE", language);
+              return <span key={label}>{label}</span>;
+            })}
           </div>
           <div className="mt-3 grid grid-cols-7 gap-2">
             {calendarDays.map((day) => {
@@ -519,7 +534,7 @@ export function JournalClient({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="label">Selected date</p>
-                <h2 className="text-3xl font-semibold tracking-tight">{format(parseISO(selectedDate), "EEEE, MMMM d")}</h2>
+                <h2 className="text-3xl font-semibold tracking-tight">{formatJournalDate(parseISO(selectedDate), "EEEE, MMMM d", "EEEE, d 'de' MMMM", language)}</h2>
               </div>
             </div>
 
@@ -924,6 +939,7 @@ function WeeklyReviewPanel({
   onWeekChange,
   onUpdate
 }: WeeklyReviewPanelProps) {
+  const { language } = useLanguage();
   const weekEnd = format(endOfWeek(parseISO(selectedWeekStart), { weekStartsOn: 1 }), "yyyy-MM-dd");
 
   return (
@@ -932,13 +948,13 @@ function WeeklyReviewPanel({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Weekly review</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{format(parseISO(selectedWeekStart), "MMM d")} - {format(parseISO(weekEnd), "MMM d, yyyy")}</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{formatWeekRange(selectedWeekStart, weekEnd, language)}</h2>
             <p className="mt-3 text-slate-400">Review the week, grade execution, and set a better plan for next week.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <select className="field h-11 min-w-56" value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}>
               <option value="all">All Accounts</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountName}</option>)}
+              {accounts.map((account) => <option key={account.id} value={account.id} data-i18n-skip>{account.accountName}</option>)}
             </select>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200">
               <Save className="h-4 w-4 text-emerald-300" />
@@ -959,7 +975,7 @@ function WeeklyReviewPanel({
         <WeeklyStatCard label="Win rate" value={formatPercent(weeklyStats.winRate)} />
         <WeeklyStatCard label="Best day" value={weeklyStats.bestDay} />
         <WeeklyStatCard label="Worst day" value={weeklyStats.worstDay} />
-        <WeeklyStatCard label="Best setup" value={weeklyStats.bestSetup} />
+        <WeeklyStatCard label="Best setup" value={weeklyStats.bestSetup} preserveValue={weeklyStats.hasBestSetup} />
       </section>
 
       <section className="panel p-6">
@@ -989,11 +1005,11 @@ function WeeklyReviewPanel({
   );
 }
 
-function WeeklyStatCard({ label, value, tone = "neutral" }: { label: string; value: string; tone?: "profit" | "loss" | "neutral" }) {
+function WeeklyStatCard({ label, value, tone = "neutral", preserveValue = false }: { label: string; value: string; tone?: "profit" | "loss" | "neutral"; preserveValue?: boolean }) {
   return (
     <div className="panel p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-      <p className={cn("mt-2 text-lg font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>{value}</p>
+      <p className={cn("mt-2 text-lg font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")} data-i18n-skip={preserveValue ? "" : undefined}>{value}</p>
     </div>
   );
 }
@@ -1049,10 +1065,14 @@ function WeeklyPlanPanel({
   onUpdateWatchlistRow,
   onRemoveWatchlistRow
 }: WeeklyPlanPanelProps) {
+  const { language } = useLanguage();
   const weekEnd = format(endOfWeek(parseISO(selectedWeekStart), { weekStartsOn: 1 }), "yyyy-MM-dd");
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const focusAssets = weeklyPlan.watchlist.map((row) => row.symbol.trim()).filter(Boolean).slice(0, 4).join(", ") || "No assets yet";
-  const mainSetup = weeklyPlan.watchlist.find((row) => row.mainSetup.trim())?.mainSetup || weeklyPlan.allowedSetups || "Not set";
+  const focusAssetNames = weeklyPlan.watchlist.map((row) => row.symbol.trim()).filter(Boolean).slice(0, 4);
+  const focusAssets = focusAssetNames.join(", ") || "No assets yet";
+  const watchlistMainSetup = weeklyPlan.watchlist.find((row) => row.mainSetup.trim())?.mainSetup;
+  const hasMainSetup = Boolean(watchlistMainSetup || weeklyPlan.allowedSetups);
+  const mainSetup = watchlistMainSetup || weeklyPlan.allowedSetups || "Not set";
 
   function toggleExpanded(rowId: string) {
     setExpandedRows((current) => {
@@ -1072,13 +1092,13 @@ function WeeklyPlanPanel({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Weekly plan</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{format(parseISO(selectedWeekStart), "MMM d")} - {format(parseISO(weekEnd), "MMM d, yyyy")}</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{formatWeekRange(selectedWeekStart, weekEnd, language)}</h2>
             <p className="mt-3 text-slate-400">Set the plan before the week starts, then trade inside the lines.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <select className="field h-11 min-w-56" value={selectedAccountId} onChange={(event) => onAccountChange(event.target.value)}>
               <option value="all">All Accounts</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountName}</option>)}
+              {accounts.map((account) => <option key={account.id} value={account.id} data-i18n-skip>{account.accountName}</option>)}
             </select>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200">
               <Save className="h-4 w-4 text-emerald-300" />
@@ -1096,11 +1116,11 @@ function WeeklyPlanPanel({
       <section className="panel p-6">
         <h3 className="text-xl font-semibold">Weekly Plan Summary</h3>
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <PlanSummaryItem label="Goal" value={weeklyPlan.mainGoal || "Not set"} />
-          <PlanSummaryItem label="Focus assets" value={focusAssets} />
-          <PlanSummaryItem label="Main setup" value={mainSetup} />
-          <PlanSummaryItem label="Max risk" value={weeklyPlan.maxWeeklyRisk || "Not set"} />
-          <PlanSummaryItem label="Psychology focus" value={weeklyPlan.psychologyFocus || "Not set"} />
+          <PlanSummaryItem label="Goal" value={weeklyPlan.mainGoal || "Not set"} systemValue={!weeklyPlan.mainGoal} />
+          <PlanSummaryItem label="Focus assets" value={focusAssets} systemValue={focusAssetNames.length === 0} />
+          <PlanSummaryItem label="Main setup" value={mainSetup} systemValue={!hasMainSetup} />
+          <PlanSummaryItem label="Max risk" value={weeklyPlan.maxWeeklyRisk || "Not set"} systemValue={!weeklyPlan.maxWeeklyRisk} />
+          <PlanSummaryItem label="Psychology focus" value={weeklyPlan.psychologyFocus || "Not set"} systemValue={!weeklyPlan.psychologyFocus} />
         </div>
       </section>
 
@@ -1249,11 +1269,11 @@ function WeeklyPlanPanel({
   );
 }
 
-function PlanSummaryItem({ label, value }: { label: string; value: string }) {
+function PlanSummaryItem({ label, value, systemValue }: { label: string; value: string; systemValue: boolean }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-      <p className="mt-2 text-sm font-semibold text-slate-200">{value}</p>
+      <p className="mt-2 text-sm font-semibold text-slate-200" data-i18n-skip={!systemValue ? "" : undefined}>{value}</p>
     </div>
   );
 }

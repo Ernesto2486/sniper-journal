@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { browserDateKey } from "@/lib/timezone";
 import { calculateTradeResult } from "@/lib/trade-calculations";
 import { DIRECTIONS, EXECUTION_TIMEFRAMES, MARKETS, OPTION_TYPES, type SetupRecord, type TradeRecord, type TradingAccount } from "@/lib/types";
 
 type TradeAction = (formData: FormData) => void | Promise<void>;
+
+const PRE_TRADE_EMOTIONS = ["Calm", "Focused", "Confident", "Anxious", "Impatient", "Frustrated"];
+const DURING_TRADE_EMOTIONS = ["Calm", "Focused", "Confident", "Fearful", "Impatient", "Greedy"];
+const POST_TRADE_EMOTIONS = ["Satisfied", "Calm", "Frustrated", "Disappointed", "Excited", "Neutral"];
 
 function initialFromTrade(trade?: TradeRecord | null, initialDate?: string, initialAccountId?: string, defaultAccountId?: string) {
   return {
@@ -72,6 +77,8 @@ export function TradeForm({
   setups?: SetupRecord[];
 }) {
   const [values, setValues] = useState(initialFromTrade(trade, initialDate, initialAccountId, defaultAccountId));
+  const [isPsychologyExpanded, setIsPsychologyExpanded] = useState(false);
+  const [isThesisExpanded, setIsThesisExpanded] = useState(false);
 
   const entry = numberFromInput(values.entryPrice);
   const exit = numberFromInput(values.exitPrice);
@@ -221,72 +228,92 @@ export function TradeForm({
       </section>
 
       <section className="panel p-6">
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight">Trading Psychology</h3>
-          <p className="mt-2 text-sm text-slate-400">Track both your trading behaviors and your emotional state throughout the trade.</p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">Trading Psychology</h3>
+            <p className="mt-2 text-sm text-slate-400">Track both your trading behaviors and your emotional state throughout the trade.</p>
+          </div>
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
+            aria-expanded={isPsychologyExpanded}
+            aria-controls="trading-psychology-fields"
+            onClick={() => setIsPsychologyExpanded((expanded) => !expanded)}
+          >
+            {isPsychologyExpanded ? "Collapse" : "Expand"}
+            <ChevronDown className={`h-4 w-4 transition-transform ${isPsychologyExpanded ? "rotate-180" : ""}`} />
+          </button>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <h4 className="text-lg font-semibold tracking-tight">Trading Behaviors</h4>
-            <div className="mt-5 grid gap-3">
-              <BooleanField label="Followed plan" name="followed_plan" checked={values.followedPlan} onToggle={() => setValues({ ...values, followedPlan: !values.followedPlan })} />
-              <BooleanField label="Revenge trade" name="revenge_trade" checked={values.revengeTrade} onToggle={() => setValues({ ...values, revengeTrade: !values.revengeTrade })} />
-              <BooleanField label="FOMO" name="fomo" checked={values.fomo} onToggle={() => setValues({ ...values, fomo: !values.fomo })} />
-              <BooleanField label="Overtrading" name="overtrading" checked={values.overtrading} onToggle={() => setValues({ ...values, overtrading: !values.overtrading })} />
-              <BooleanField label="Respected stop loss" name="respect_stop_loss" checked={values.respectStopLoss} onToggle={() => setValues({ ...values, respectStopLoss: !values.respectStopLoss })} />
+        {isPsychologyExpanded ? (
+          <div id="trading-psychology-fields" className="mt-8 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <h4 className="text-lg font-semibold tracking-tight">Trading Behaviors</h4>
+              <div className="mt-5 grid gap-3">
+                <BooleanField label="Followed plan" name="followed_plan" checked={values.followedPlan} onToggle={() => setValues({ ...values, followedPlan: !values.followedPlan })} />
+                <BooleanField label="Revenge trade" name="revenge_trade" checked={values.revengeTrade} onToggle={() => setValues({ ...values, revengeTrade: !values.revengeTrade })} />
+                <BooleanField label="FOMO" name="fomo" checked={values.fomo} onToggle={() => setValues({ ...values, fomo: !values.fomo })} />
+                <BooleanField label="Overtrading" name="overtrading" checked={values.overtrading} onToggle={() => setValues({ ...values, overtrading: !values.overtrading })} />
+                <BooleanField label="Respected stop loss" name="respect_stop_loss" checked={values.respectStopLoss} onToggle={() => setValues({ ...values, respectStopLoss: !values.respectStopLoss })} />
+              </div>
+              <div className="mt-6">
+                <label className="label">Discipline Score</label>
+                <input className="field" type="range" name="discipline_score" min="1" max="10" value={values.disciplineScore} onChange={(event) => setValues({ ...values, disciplineScore: event.target.value })} />
+                <p className="mt-2 text-sm text-slate-300">{values.disciplineScore}/10</p>
+              </div>
             </div>
-            <div className="mt-6">
-              <label className="label">Discipline Score</label>
-              <input className="field" type="range" name="discipline_score" min="1" max="10" value={values.disciplineScore} onChange={(event) => setValues({ ...values, disciplineScore: event.target.value })} />
-              <p className="mt-2 text-sm text-slate-300">{values.disciplineScore}/10</p>
+
+            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <h4 className="text-lg font-semibold tracking-tight">Emotional Journal</h4>
+              <div className="mt-5 grid gap-5">
+                <EmotionSelect label="Pre-trade emotion" name="pre_emotion" value={values.preEmotion} options={PRE_TRADE_EMOTIONS} onChange={(value) => setValues({ ...values, preEmotion: value })} />
+                <EmotionSelect label="During-trade emotion" name="during_emotion" value={values.duringEmotion} options={DURING_TRADE_EMOTIONS} onChange={(value) => setValues({ ...values, duringEmotion: value })} />
+                <EmotionSelect label="Post-trade emotion" name="post_emotion" value={values.postEmotion} options={POST_TRADE_EMOTIONS} onChange={(value) => setValues({ ...values, postEmotion: value })} />
+              </div>
             </div>
           </div>
+        ) : null}
+        <input type="hidden" name="mistake" value={values.mistake} />
+        <input type="hidden" name="target_reason" value={values.targetReason} />
+      </section>
 
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <h4 className="text-lg font-semibold tracking-tight">Emotional Journal</h4>
-            <div className="mt-5 grid gap-5 md:grid-cols-2">
-              <FormField label="Pre-trade emotion">
-                <textarea className="field min-h-28" name="pre_emotion" value={values.preEmotion} onChange={(event) => setValues({ ...values, preEmotion: event.target.value })} />
+      <section className="panel p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-xl font-semibold tracking-tight">Trade Thesis</h3>
+            <p className="mt-2 text-sm text-slate-400">Focus on your execution, reasoning and lessons learned.</p>
+          </div>
+          <button
+            type="button"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-emerald-400/30 hover:bg-emerald-400/10"
+            aria-expanded={isThesisExpanded}
+            aria-controls="trade-thesis-fields"
+            onClick={() => setIsThesisExpanded((expanded) => !expanded)}
+          >
+            {isThesisExpanded ? "Collapse" : "Expand"}
+            <ChevronDown className={`h-4 w-4 transition-transform ${isThesisExpanded ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+
+        {isThesisExpanded ? (
+          <div id="trade-thesis-fields" className="mt-5 grid gap-5">
+            <div className="grid gap-5 lg:grid-cols-2">
+              <FormField label="Why did I enter this trade?">
+                <textarea className="field min-h-[150px] resize-y" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
               </FormField>
-              <FormField label="During-trade emotion">
-                <textarea className="field min-h-28" name="during_emotion" value={values.duringEmotion} onChange={(event) => setValues({ ...values, duringEmotion: event.target.value })} />
-              </FormField>
-              <FormField label="Post-trade emotion">
-                <textarea className="field min-h-28" name="post_emotion" value={values.postEmotion} onChange={(event) => setValues({ ...values, postEmotion: event.target.value })} />
-              </FormField>
-              <FormField label="Mistake">
-                <textarea className="field min-h-28" name="mistake" value={values.mistake} onChange={(event) => setValues({ ...values, mistake: event.target.value })} />
+              <FormField label="Why did I exit this trade?">
+                <textarea className="field min-h-[150px] resize-y" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
               </FormField>
             </div>
-          </div>
-        </div>
-
-        <div className="mt-10">
-          <h4 className="text-lg font-semibold tracking-tight">Trade Thesis</h4>
-          <p className="mt-2 text-sm text-slate-400">Document the reasoning behind your trade so future reviews focus on process, not just results.</p>
-          <input type="hidden" name="target_reason" value={values.targetReason} />
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <FormField label="Why did I enter this trade?">
-              <textarea className="field min-h-32" name="entry_reason" value={values.entryReason} onChange={(event) => setValues({ ...values, entryReason: event.target.value })} />
+            <FormField label="Market Context">
+              <textarea className="field min-h-[150px] resize-y" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
             </FormField>
-            <FormField label="Why did I exit this trade? Was it because of my system or emotion?">
-              <textarea className="field min-h-32" name="exit_reason" value={values.exitReason} onChange={(event) => setValues({ ...values, exitReason: event.target.value })} />
-            </FormField>
-            <FormField label="Market Context" className="lg:col-span-2">
-              <textarea className="field min-h-36" name="market_context" value={values.marketContext} onChange={(event) => setValues({ ...values, marketContext: event.target.value })} />
+            <FormField label="Lesson Learned">
+              <textarea className="field min-h-[150px] resize-y" name="lesson" value={values.lesson} onChange={(event) => setValues({ ...values, lesson: event.target.value })} />
             </FormField>
           </div>
-        </div>
-
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          <FormField label="Lesson">
-            <textarea className="field min-h-24" name="lesson" value={values.lesson} onChange={(event) => setValues({ ...values, lesson: event.target.value })} />
-          </FormField>
-          <FormField label="Notes">
-            <textarea className="field min-h-36" name="notes" value={values.notes} onChange={(event) => setValues({ ...values, notes: event.target.value })} placeholder="Supports markdown-style writing if you want structured notes." />
-          </FormField>
-        </div>
+        ) : null}
+        <input type="hidden" name="notes" value={values.notes} />
       </section>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -312,6 +339,34 @@ function FormField({
       <label className="label">{label}</label>
       {children}
     </div>
+  );
+}
+
+function EmotionSelect({
+  label,
+  name,
+  value,
+  options,
+  onChange
+}: {
+  label: string;
+  name: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  const hasCustomValue = value !== "" && !options.includes(value);
+
+  return (
+    <FormField label={label}>
+      <select className="field" name={name} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Select emotion</option>
+        {hasCustomValue ? <option value={value} data-i18n-skip>{value}</option> : null}
+        {options.map((option) => (
+          <option key={option} value={option}>{option}</option>
+        ))}
+      </select>
+    </FormField>
   );
 }
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BarChart3, BookMarked, BookOpenText, CalendarDays, LayoutDashboard, LogOut, PlusCircle, Table2, UploadCloud, WalletCards } from "lucide-react";
 import { signOutAction } from "@/app/(app)/trades/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSelector } from "@/components/language-selector";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -28,7 +29,7 @@ export function AppSidebar({
         <p className="text-xs font-semibold uppercase tracking-[0.32em] text-emerald-300/80">Sniper Journal</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Trade with data, not emotion.</h1>
         <p className="mt-3 text-sm text-slate-400">
-          {isDemo ? "Demo mode active. Connect Supabase to save live data." : firstName}
+          {isDemo ? "Demo mode active. Connect Supabase to save live data." : <span data-i18n-skip>{firstName}</span>}
         </p>
       </div>
 
@@ -45,7 +46,10 @@ export function AppSidebar({
         ))}
       </nav>
 
-      <ThemeToggle />
+      <div className="space-y-3">
+        <LanguageSelector />
+        <ThemeToggle />
+      </div>
 
 
       {!isDemo ? (

@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { PerformanceBarChart } from "@/components/performance-bar-chart";
+import { useLanguage } from "@/components/language-provider";
+import { translateExact } from "@/lib/i18n";
 import type { EdgePerformancePoint } from "@/lib/types";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -19,6 +21,7 @@ const columns: Array<{ key: SortKey; label: string }> = [
 ];
 
 export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[] }) {
+  const { language } = useLanguage();
   const [sortKey, setSortKey] = useState<SortKey>("pnl");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const bestSetup = rows[0] ?? null;
@@ -55,7 +58,14 @@ export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[]
           <h2 className="text-xl font-semibold tracking-tight">Performance by Setup</h2>
           <p className="mt-2 text-sm text-slate-400">Setup P/L ranked by the actual playbooks you traded.</p>
         </div>
-        <PerformanceBarChart data={rows.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#38bdf8" />
+        <div data-i18n-skip>
+          <PerformanceBarChart data={rows.map((item) => ({
+            label: item.isUnspecified ? translateExact(item.label, language) : item.label,
+            value: item.pnl,
+            trades: item.trades,
+            winRate: item.winRate
+          }))} color="#38bdf8" />
+        </div>
       </section>
 
       <section className="panel p-6">
@@ -76,7 +86,7 @@ export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[]
             <tbody className="divide-y divide-white/5 bg-slate-950/40">
               {sortedRows.length ? sortedRows.map((row) => (
                 <tr key={row.label}>
-                  <td className="whitespace-nowrap px-4 py-4 font-medium">{row.label}</td>
+                  <td className="whitespace-nowrap px-4 py-4 font-medium" data-i18n-skip={!row.isUnspecified ? "" : undefined}>{row.label}</td>
                   <td className="px-4 py-4">{row.trades}</td>
                   <td className="px-4 py-4">{row.winRate.toFixed(2)}%</td>
                   <td className={cn("px-4 py-4 font-semibold", row.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(row.pnl)}</td>
@@ -97,6 +107,8 @@ export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[]
 }
 
 function SetupHighlightCard({ title, setup, tone = "neutral" }: { title: string; setup: EdgePerformancePoint | null; tone?: "profit" | "loss" | "neutral" }) {
+  const { language } = useLanguage();
+  const label = setup?.label ?? "No data";
   return (
     <article className={cn(
       "panel p-5",
@@ -104,7 +116,7 @@ function SetupHighlightCard({ title, setup, tone = "neutral" }: { title: string;
       tone === "loss" && "border-rose-300/20"
     )}>
       <p className="label">{title}</p>
-      <p className="mt-2 text-2xl font-semibold">{setup?.label ?? "No data"}</p>
+      <p className="mt-2 text-2xl font-semibold" data-i18n-skip={setup && !setup.isUnspecified ? "" : undefined}>{setup?.isUnspecified ? translateExact(label, language) : label}</p>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <Metric label="Trades" value={setup?.trades.toString() ?? "0"} />
         <Metric label="Win Rate" value={`${setup?.winRate.toFixed(2) ?? "0.00"}%`} />

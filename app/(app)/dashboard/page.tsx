@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { format, parseISO, startOfWeek } from "date-fns";
 import { AccountFilter } from "@/components/account-filter";
+import { DashboardCollapsibleSection } from "@/components/dashboard-collapsible-section";
+import { HorizontalPerformanceBars } from "@/components/horizontal-performance-bars";
+import { LocalizedDashboardDate, LocalizedDashboardGreeting } from "@/components/localized-dashboard-date";
 import { AdvancedEquityCurveSection, PeriodPerformanceSection } from "@/components/dashboard-advanced-sections";
 import { ChartCard } from "@/components/chart-card";
 import { DistributionChart } from "@/components/distribution-chart";
 import { KpiCard, kpiValue } from "@/components/kpi-card";
-import { PerformanceBarChart } from "@/components/performance-bar-chart";
 import { ShareTodaysPnlButton } from "@/components/share-todays-pnl-button";
 import UpgradeButton from "@/components/upgrade-button";
 import { applyTradeFilters, buildDashboardAnalytics } from "@/lib/analytics";
 import { getDashboardData } from "@/lib/data";
-import { addDaysToDateKey, addMonthsToDateKey, monthStartKey, quarterStartKey, yearStartKey, zonedDateKey, zonedHour, zonedLongDate } from "@/lib/timezone";
+import { addDaysToDateKey, addMonthsToDateKey, DEFAULT_TIME_ZONE, monthStartKey, quarterStartKey, yearStartKey, zonedDateKey, zonedHour } from "@/lib/timezone";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import type { EquityPoint, PerformancePoint, TradeRecord, TradingAccount } from "@/lib/types";
 
@@ -174,18 +176,22 @@ function groupTradesByPeriod(trades: TradeRecord[]) {
   const configs = {
     daily: {
       key: (trade: TradeRecord) => trade.date,
+      datePeriod: "day" as const,
       label: (key: string) => format(parseISO(key), "MMM d")
     },
     weekly: {
       key: (trade: TradeRecord) => format(startOfWeek(parseISO(trade.date), { weekStartsOn: 1 }), "yyyy-MM-dd"),
+      datePeriod: "week" as const,
       label: (key: string) => `Week of ${format(parseISO(key), "MMM d")}`
     },
     monthly: {
       key: (trade: TradeRecord) => format(parseISO(trade.date), "yyyy-MM"),
+      datePeriod: "month" as const,
       label: (key: string) => format(parseISO(`${key}-01`), "MMM yyyy")
     },
     yearly: {
       key: (trade: TradeRecord) => format(parseISO(trade.date), "yyyy"),
+      datePeriod: "year" as const,
       label: (key: string) => key
     }
   };
@@ -206,6 +212,8 @@ function groupTradesByPeriod(trades: TradeRecord[]) {
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([key, item]) => ({
           label: config.label(key),
+          dateKey: key,
+          datePeriod: config.datePeriod,
           value: item.value,
           trades: item.trades
         }));
@@ -299,7 +307,7 @@ export default async function DashboardPage({
     .filter((trade) => trade.date === today)
     .reduce((sum, trade) => sum + trade.resultUsd, 0);
   const name = auth.user?.firstName ?? "";
-  const greeting = `${greetingFor(zonedHour(now))}${name ? `, ${name}` : ""}`;
+  const greeting = greetingFor(zonedHour(now));
   const filterParams = {
     account: selectedAccount,
     range: selectedRange,
@@ -320,6 +328,8 @@ export default async function DashboardPage({
   const periodPerformance = groupTradesByPeriod(filteredTrades);
   const symbolPerformance = buildSymbolPerformance(filteredTrades);
   const balanceSummary = buildAccountBalanceSummary({ accounts, trades: filteredTrades, selectedAccount });
+  const bestTimeframe = analytics.performanceByTimeframe.find((item) => item.label === summary.bestTimeframe);
+  const worstTimeframe = analytics.performanceByTimeframe.find((item) => item.label === summary.worstTimeframe);
   const bestSetup = analytics.setupStats[0] ?? null;
   const worstSetup = analytics.setupStats.length
     ? [...analytics.setupStats].sort((left, right) => left.pnl - right.pnl)[0]
@@ -348,9 +358,9 @@ export default async function DashboardPage({
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">
-              {zonedLongDate(now)}
+              <LocalizedDashboardDate date={now.toISOString()} timeZone={DEFAULT_TIME_ZONE} />
             </p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-5xl">{greeting}</h1>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-5xl"><LocalizedDashboardGreeting greeting={greeting} name={name} /></h1>
             <p className="mt-3 text-slate-400">Stay consistent and trust your process.</p>
             <div className="mt-6 max-w-xl">
               <AccountFilter accounts={accounts} selectedAccount={selectedAccount} hidden={accountHiddenParams} compact />
@@ -370,7 +380,7 @@ export default async function DashboardPage({
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Best account</p>
-            <p className="mt-3 text-2xl font-semibold">{summary.bestAccount}</p>
+            <p className="mt-3 text-2xl font-semibold" data-i18n-skip>{summary.bestAccount}</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Average RR</p>
@@ -388,11 +398,11 @@ export default async function DashboardPage({
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div className="rounded-3xl border border-emerald-300/15 bg-emerald-400/10 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-200">Best timeframe</p>
-            <p className="mt-3 text-2xl font-semibold text-emerald-100">{summary.bestTimeframe}</p>
+            <p className="mt-3 text-2xl font-semibold text-emerald-100" data-i18n-skip={bestTimeframe && !bestTimeframe.isUnspecified ? "" : undefined}>{summary.bestTimeframe}</p>
           </div>
           <div className="rounded-3xl border border-rose-300/15 bg-rose-400/10 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rose-200">Worst timeframe</p>
-            <p className="mt-3 text-2xl font-semibold text-rose-100">{summary.worstTimeframe}</p>
+            <p className="mt-3 text-2xl font-semibold text-rose-100" data-i18n-skip={worstTimeframe && !worstTimeframe.isUnspecified ? "" : undefined}>{summary.worstTimeframe}</p>
           </div>
         </div>
         <div className="mt-4 rounded-3xl border border-white/10 bg-slate-950/50 p-5">
@@ -421,7 +431,7 @@ export default async function DashboardPage({
 
       {subscription?.is_pro ? (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <KpiCard label="Total Trades" value={kpiValue("number", summary.totalTrades)} />
+          <KpiCard label="Total Trades" value={kpiValue("integer", summary.totalTrades)} />
           <KpiCard label="Win Rate" value={kpiValue("percent", summary.winRate)} tone={summary.winRate >= 50 ? "profit" : "loss"} />
           <KpiCard label="Net P/L" value={kpiValue("currency", summary.netPnl)} tone={summary.netPnl >= 0 ? "profit" : "loss"} />
           <KpiCard label="Average RR" value={`${summary.averageRr.toFixed(2)}R`} tone={summary.averageRr >= 2 ? "profit" : "neutral"} />
@@ -433,7 +443,7 @@ export default async function DashboardPage({
       ) : (
         <div className="relative">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 blur-sm pointer-events-none">
-            <KpiCard label="Total Trades" value={kpiValue("number", summary.totalTrades)} />
+            <KpiCard label="Total Trades" value={kpiValue("integer", summary.totalTrades)} />
             <KpiCard label="Win Rate" value={kpiValue("percent", summary.winRate)} tone={summary.winRate >= 50 ? "profit" : "loss"} />
             <KpiCard label="Net P/L" value={kpiValue("currency", summary.netPnl)} tone={summary.netPnl >= 0 ? "profit" : "loss"} />
             <KpiCard label="Average RR" value={`${summary.averageRr.toFixed(2)}R`} />
@@ -457,16 +467,11 @@ export default async function DashboardPage({
 
       <PeriodPerformanceSection data={periodPerformance} />
 
-      <section className="panel p-5">
-        <div className="mb-5 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight">Today&apos;s trades</h2>
-            <p className="mt-2 text-sm text-slate-400">Trades logged today for the selected account filter.</p>
-          </div>
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-slate-300">
-            {todayTrades.length} trades
-          </span>
-        </div>
+      <DashboardCollapsibleSection
+        title="Today's Trades"
+        description="Trades logged today for the selected account filter."
+        badge={<span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-slate-300">{todayTrades.length} trades</span>}
+      >
         {todayTrades.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
@@ -482,11 +487,11 @@ export default async function DashboardPage({
               <tbody className="divide-y divide-white/5">
                 {todayTrades.map((trade) => (
                   <tr key={trade.id} className="text-slate-200">
-                    <td className="py-4 pr-4 font-semibold">{trade.instrument}</td>
-                    <td className="py-4 pr-4 text-slate-300">{trade.optionType ? `${trade.direction} ${trade.optionType}` : trade.direction}</td>
+                    <td className="py-4 pr-4 font-semibold" data-i18n-skip>{trade.instrument}</td>
+                    <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.optionType ? `${trade.direction} ${trade.optionType}` : trade.direction}</td>
                     <td className={cn("py-4 pr-4 font-semibold", trade.resultUsd > 0 ? "text-emerald-300" : trade.resultUsd < 0 ? "text-rose-300" : "text-slate-300")}>{formatCurrency(trade.resultUsd)}</td>
-                    <td className="py-4 pr-4 text-slate-300">{trade.setup}</td>
-                    <td className="py-4 pr-4 text-slate-300">{trade.tradingAccountName || "Unassigned"}</td>
+                    <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.setup}</td>
+                    <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.tradingAccountName || "Unassigned"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -495,50 +500,40 @@ export default async function DashboardPage({
         ) : (
           <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-6 text-sm text-slate-400">No trades today</div>
         )}
-      </section>
+      </DashboardCollapsibleSection>
 
-      <section className="panel p-5">
-        <div className="mb-5">
-          <h2 className="text-xl font-semibold tracking-tight">Symbol performance</h2>
-          <p className="mt-2 text-sm text-slate-400">Instrument-level results for the selected account and date range.</p>
-        </div>
-        {symbolPerformance.length ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {symbolPerformance.map((symbol) => (
-              <div key={symbol.symbol} className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-lg font-semibold text-slate-100">{symbol.symbol}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.2em] text-slate-500">{symbol.trades} trades</p>
-                  </div>
-                  <p className={cn("text-lg font-semibold", symbol.pnl > 0 ? "text-emerald-300" : symbol.pnl < 0 ? "text-rose-300" : "text-slate-300")}>{formatCurrency(symbol.pnl)}</p>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <p className="text-slate-500">Win rate</p>
-                    <p className="mt-1 font-semibold text-slate-200">{formatPercent(symbol.winRate)}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500">Avg P/L</p>
-                    <p className="mt-1 font-semibold text-slate-200">{formatCurrency(symbol.averagePnl)}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-6 text-sm text-slate-400">No symbol performance yet.</div>
-        )}
-      </section>
+      <DashboardCollapsibleSection
+        title="Symbol Performance"
+        description="Instrument-level results for the selected account and date range."
+      >
+        <HorizontalPerformanceBars
+          items={symbolPerformance.map((symbol) => ({
+            label: symbol.symbol,
+            value: symbol.pnl,
+            details: `${symbol.trades} trades | ${formatPercent(symbol.winRate)} win rate | Avg P/L ${formatCurrency(symbol.averagePnl)}`
+          }))}
+          emptyMessage="No symbol performance yet."
+        />
+      </DashboardCollapsibleSection>
 
-      <section className="grid gap-6 xl:grid-cols-2">
-        <ChartCard title="Performance by setup" description="See which setups are actually paying you, not just the ones you like taking.">
+      <section className="grid gap-6">
+        <DashboardCollapsibleSection
+          title="Performance by Setup"
+          description="See which setups are actually paying you, not just the ones you like taking."
+        >
           <div className="mb-5 grid gap-3 sm:grid-cols-3">
             <CompactSetupSummary label="Best setup" setup={bestSetup} tone="profit" />
             <CompactSetupSummary label="Worst setup" setup={worstSetup} tone="loss" />
             <CompactSetupSummary label="Most traded setup" setup={mostTradedSetup} />
           </div>
-          <PerformanceBarChart data={analytics.performanceBySetup.slice(0, 6)} color="#38bdf8" />
+          <HorizontalPerformanceBars
+            items={analytics.performanceBySetup.map((setup) => ({
+              label: setup.label,
+              value: setup.value,
+              details: `${setup.trades} trades | ${formatPercent(setup.winRate ?? 0)} win rate`
+            }))}
+            emptyMessage="No setup performance yet."
+          />
           <div className="mt-5 overflow-x-auto rounded-2xl border border-white/10">
             <table className="min-w-full divide-y divide-white/10 text-sm">
               <thead className="bg-white/5 text-left text-xs uppercase tracking-[0.16em] text-slate-400">
@@ -552,7 +547,7 @@ export default async function DashboardPage({
               <tbody className="divide-y divide-white/5 bg-slate-950/40">
                 {analytics.setupStats.length ? analytics.setupStats.slice(0, 6).map((setup) => (
                   <tr key={setup.label}>
-                    <td className="whitespace-nowrap px-3 py-3 font-medium">{setup.label}</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-medium" data-i18n-skip={!setup.isUnspecified ? "" : undefined}>{setup.label}</td>
                     <td className="px-3 py-3">{setup.trades}</td>
                     <td className="px-3 py-3">{formatPercent(setup.winRate)}</td>
                     <td className={cn("px-3 py-3 font-semibold", setup.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(setup.pnl)}</td>
@@ -563,10 +558,20 @@ export default async function DashboardPage({
               </tbody>
             </table>
           </div>
-        </ChartCard>
-        <ChartCard title="Performance by account" description="Compare account P/L and trade frequency for the selected date range.">
-          <PerformanceBarChart data={analytics.performanceByAccount.map((account) => ({ label: account.label, value: account.pnl, trades: account.trades, winRate: account.winRate }))} color="#2dd4bf" />
-        </ChartCard>
+        </DashboardCollapsibleSection>
+        <DashboardCollapsibleSection
+          title="Performance by Account"
+          description="Compare account P/L and trade frequency for the selected date range."
+        >
+          <HorizontalPerformanceBars
+            items={analytics.performanceByAccount.map((account) => ({
+              label: account.label,
+              value: account.pnl,
+              details: `${account.trades} trades | ${formatPercent(account.winRate)} win rate | Avg RR ${account.averageRr.toFixed(2)}R`
+            }))}
+            emptyMessage="No account performance yet."
+          />
+        </DashboardCollapsibleSection>
       </section>
       <div className="flex justify-end">
         <Link href={`/trades/new${selectedAccount !== "all" ? `?account=${selectedAccount}` : ""}`} className="rounded-full bg-emerald-400 px-6 py-3 text-sm font-semibold text-slate-950">
@@ -586,10 +591,11 @@ function CompactSetupSummary({
   setup: ReturnType<typeof buildDashboardAnalytics>["setupStats"][number] | null;
   tone?: "profit" | "loss" | "neutral";
 }) {
+  const setupLabel = setup?.label ?? "No data";
   return (
     <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-3">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
-      <p className="mt-2 truncate font-semibold text-slate-100">{setup?.label ?? "No data"}</p>
+      <p className="mt-2 truncate font-semibold text-slate-100" data-i18n-skip={setup && !setup.isUnspecified ? "" : undefined}>{setupLabel}</p>
       <div className="mt-2 flex items-center justify-between gap-2 text-xs">
         <span className="text-slate-500">{setup?.trades ?? 0} trades</span>
         <span className={cn("font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>

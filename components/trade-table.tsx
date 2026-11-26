@@ -28,14 +28,18 @@ export function TradeTable({ trades }: { trades: TradeRecord[] }) {
             {trades.map((trade) => (
               <tr key={trade.id} className="hover:bg-white/[0.03]">
                 <td className="px-4 py-4">
-                  <p className="font-semibold text-slate-100">{trade.instrument}</p>
+                  <p className="font-semibold text-slate-100" data-i18n-skip>{trade.instrument}</p>
                   <p className="mt-1 text-slate-400">
-                    {trade.date} at {trade.time} | {trade.market}{trade.optionType ? ` ${trade.optionType}` : ""} | {trade.direction} | {trade.executionTimeframe || "No TF"} | {trade.tradingAccountName}
+                    <span data-i18n-skip>{trade.date}</span>{" at "}<span data-i18n-skip>{trade.time}</span>
+                    {" | "}<span>{trade.market}</span>{trade.optionType ? <> <span data-i18n-skip>{trade.optionType}</span></> : null}
+                    {" | "}<span data-i18n-skip>{trade.direction}</span>{" | "}
+                    {trade.executionTimeframe ? <span data-i18n-skip>{trade.executionTimeframe}</span> : "No TF"}
+                    {" | "}{trade.tradingAccountId ? <span data-i18n-skip>{trade.tradingAccountName}</span> : "Unassigned"}
                   </p>
                 </td>
                 <td className="px-4 py-4">
-                  <p>{trade.setup}</p>
-                  <p className="mt-1 text-slate-400">{trade.setupTags.join(", ") || "No tags"}</p>
+                  <p data-i18n-skip>{trade.setup}</p>
+                  <p className="mt-1 text-slate-400" data-i18n-skip>{trade.setupTags.join(", ") || "No tags"}</p>
                 </td>
                 <td className="px-4 py-4">
                   <p className={cn("font-semibold", trade.resultUsd >= 0 ? "text-emerald-300" : "text-rose-300")}>

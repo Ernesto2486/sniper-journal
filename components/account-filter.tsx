@@ -16,7 +16,7 @@ export function AccountFilter({ accounts, selectedAccount = "all", hidden = {}, 
         <select className="field" name="account" defaultValue={selectedAccount}>
           <option value="all">All Accounts</option>
           {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
+            <option key={account.id} value={account.id} data-i18n-skip>
               {account.accountName}{account.isActive ? "" : " (Archived)"}
             </option>
           ))}

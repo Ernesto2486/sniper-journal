@@ -26,7 +26,7 @@ export default async function EditTradePage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Edit trade</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight">{trade.instrument} | {trade.setup}</h1>
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight" data-i18n-skip>{trade.instrument} | {trade.setup}</h1>
         </div>
         <div className="flex gap-3">
           <Link href="/trades" className="rounded-full border border-white/10 bg-white/5 px-5 py-3 text-sm font-semibold text-white">

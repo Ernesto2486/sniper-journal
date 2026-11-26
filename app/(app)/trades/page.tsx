@@ -90,7 +90,7 @@ export default async function TradesPage({
             <label className="label">Account</label>
             <select className="field" name="account" defaultValue={params.account ?? "all"}>
               <option value="all">All Accounts</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountName}</option>)}
+              {accounts.map((account) => <option key={account.id} value={account.id} data-i18n-skip>{account.accountName}</option>)}
             </select>
           </div>
           <div>
@@ -104,7 +104,7 @@ export default async function TradesPage({
             <label className="label">Setup</label>
             <select className="field" name="setup" defaultValue={params.setup ?? "all"}>
               <option value="all">All setups</option>
-              {setupOptions.map((setup) => <option key={setup}>{setup}</option>)}
+              {setupOptions.map((setup) => <option key={setup} value={setup} data-i18n-skip>{setup}</option>)}
             </select>
           </div>
           <div>

@@ -25,7 +25,7 @@ export function KpiCard({
       </div>
       <p
         className={cn(
-          "text-3xl font-semibold tracking-tight",
+          "text-3xl font-semibold tabular-nums tracking-tight",
           tone === "profit" && "text-emerald-300",
           tone === "loss" && "text-rose-300"
         )}
@@ -37,8 +37,10 @@ export function KpiCard({
   );
 }
 
-export function kpiValue(kind: "currency" | "percent" | "number", value: number) {
+export function kpiValue(kind: "currency" | "percent" | "number" | "integer", value: number) {
   if (kind === "currency") return formatCurrency(value);
   if (kind === "percent") return formatPercent(value);
-  return value.toString();
+  if (!Number.isFinite(value)) return String(value);
+  if (kind === "integer") return value.toFixed(0);
+  return value.toFixed(2);
 }

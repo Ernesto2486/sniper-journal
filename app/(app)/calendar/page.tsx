@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { AccountFilter } from "@/components/account-filter";
 import { CalendarGrid } from "@/components/calendar-grid";
+import { LocalizedCalendarDate } from "@/components/localized-dashboard-date";
 import { applyTradeFilters, buildDashboardAnalytics, buildMonthCalendar } from "@/lib/analytics";
 import { getDashboardData } from "@/lib/data";
-import { addMonthsToDateKey, dateKeyToUtcDate, formatDateKey, zonedDateKey } from "@/lib/timezone";
+import { addMonthsToDateKey, dateKeyToUtcDate, zonedDateKey } from "@/lib/timezone";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CalendarDayPoint, TradeRecord } from "@/lib/types";
 
@@ -34,7 +35,8 @@ function buildWeeklySummaries(days: CalendarDay[], trades: TradeRecord[]) {
     const rankedDays = [...daysWithTrades].sort((left, right) => right.point.pnl - left.point.pnl);
 
     summaries.push({
-      label: `${formatDateKey(weekDays[0].date, { month: "short", day: "numeric" })} - ${formatDateKey(weekDays.at(-1)?.date ?? weekDays[0].date, { month: "short", day: "numeric" })}`,
+      startDate: weekDays[0].date,
+      endDate: weekDays.at(-1)?.date ?? weekDays[0].date,
       pnl: weeklyPnl,
       trades: weekTrades.length,
       winRate: weekTrades.length ? (wins / weekTrades.length) * 100 : 0,
@@ -78,7 +80,7 @@ export default async function CalendarPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Calendar view</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight">{formatDateKey(monthDateKey, { month: "long", year: "numeric" })}</h1>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight"><LocalizedCalendarDate dateKey={monthDateKey} format="month" /></h1>
             <p className="mt-3 text-slate-400">Each day is color-coded by realized P/L for the selected account context.</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
@@ -99,10 +101,10 @@ export default async function CalendarPage({
           </div>
           <div className="space-y-3">
             {weeklySummaries.map((week) => (
-              <div key={week.label} className="rounded-3xl border border-white/10 bg-slate-950/45 p-4">
+              <div key={`${week.startDate}-${week.endDate}`} className="rounded-3xl border border-white/10 bg-slate-950/45 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-100">{week.label}</p>
+                    <p className="text-sm font-semibold text-slate-100"><LocalizedCalendarDate dateKey={week.startDate} format="short" /> - <LocalizedCalendarDate dateKey={week.endDate} format="short" /></p>
                     <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{week.trades} trades</p>
                   </div>
                   <p className={cn("text-lg font-semibold", pnlTone(week.pnl))}>{formatCurrency(week.pnl)}</p>
@@ -111,8 +113,8 @@ export default async function CalendarPage({
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <Metric label="Win rate" value={`${week.winRate.toFixed(1)}%`} />
                   <Metric label="Avg P/L" value={formatCurrency(week.averagePnl)} tone={pnlTone(week.averagePnl)} />
-                  <Metric label="Best day" value={week.bestDay ? `${formatDateKey(week.bestDay.date, { weekday: "short" })} ${formatCurrency(week.bestDay.point.pnl)}` : "No trades"} tone={week.bestDay ? pnlTone(week.bestDay.point.pnl) : "text-slate-400"} />
-                  <Metric label="Worst day" value={week.worstDay ? `${formatDateKey(week.worstDay.date, { weekday: "short" })} ${formatCurrency(week.worstDay.point.pnl)}` : "No trades"} tone={week.worstDay ? pnlTone(week.worstDay.point.pnl) : "text-slate-400"} />
+                  <Metric label="Best day" value={week.bestDay ? <><LocalizedCalendarDate dateKey={week.bestDay.date} format="weekday" /> {formatCurrency(week.bestDay.point.pnl)}</> : "No trades"} tone={week.bestDay ? pnlTone(week.bestDay.point.pnl) : "text-slate-400"} />
+                  <Metric label="Worst day" value={week.worstDay ? <><LocalizedCalendarDate dateKey={week.worstDay.date} format="weekday" /> {formatCurrency(week.worstDay.point.pnl)}</> : "No trades"} tone={week.worstDay ? pnlTone(week.worstDay.point.pnl) : "text-slate-400"} />
                 </div>
               </div>
             ))}
@@ -123,7 +125,7 @@ export default async function CalendarPage({
   );
 }
 
-function Metric({ label, value, tone = "text-slate-200" }: { label: string; value: string; tone?: string }) {
+function Metric({ label, value, tone = "text-slate-200" }: { label: string; value: React.ReactNode; tone?: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>

@@ -248,7 +248,7 @@ export function TradeImportClient({
                 <label className="label">{field.label}{field.required ? " *" : ""}</label>
                 <select className="field" value={mapping[field.key] ?? ""} onChange={(event) => updateMapping(field.key, event.target.value)}>
                   <option value="">Not mapped</option>
-                  {headers.map((header) => <option key={header} value={header}>{header}</option>)}
+                  {headers.map((header) => <option key={header} value={header} data-i18n-skip>{header}</option>)}
                 </select>
               </div>
             ))}
@@ -265,12 +265,12 @@ export function TradeImportClient({
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-white/10 text-sm">
               <thead className="bg-white/5 text-left text-xs uppercase tracking-[0.2em] text-slate-400">
-                <tr>{headers.map((header) => <th key={header} className="whitespace-nowrap px-4 py-3">{header}</th>)}</tr>
+                <tr>{headers.map((header) => <th key={header} className="whitespace-nowrap px-4 py-3" data-i18n-skip>{header}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-white/5 bg-slate-950/40">
                 {previewRows.map((row, index) => (
                   <tr key={index}>
-                    {headers.map((header) => <td key={header} className="whitespace-nowrap px-4 py-3 text-slate-300">{row[header]}</td>)}
+                    {headers.map((header) => <td key={header} className="whitespace-nowrap px-4 py-3 text-slate-300" data-i18n-skip>{row[header]}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -284,7 +284,7 @@ export function TradeImportClient({
           <h2 className="text-xl font-semibold tracking-tight">Failed rows</h2>
           <div className="mt-4 space-y-2 text-sm text-rose-100">
             {result.failures.slice(0, 20).map((failure) => (
-              <p key={`${failure.rowNumber}-${failure.reason}`} className="rounded-2xl border border-rose-300/20 bg-rose-400/10 px-4 py-3">
+              <p key={`${failure.rowNumber}-${failure.reason}`} className="rounded-2xl border border-rose-300/20 bg-rose-400/10 px-4 py-3" data-i18n-skip>
                 Row {failure.rowNumber}: {failure.reason}
               </p>
             ))}
@@ -297,7 +297,7 @@ export function TradeImportClient({
           <h2 className="text-xl font-semibold tracking-tight">Skipped rows</h2>
           <div className="mt-4 space-y-2 text-sm text-amber-100">
             {result.skippedRows.slice(0, 20).map((skipped) => (
-              <p key={`${skipped.rowNumber}-${skipped.reason}`} className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3">
+              <p key={`${skipped.rowNumber}-${skipped.reason}`} className="rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3" data-i18n-skip>
                 Row {skipped.rowNumber}: {skipped.reason}
               </p>
             ))}
@@ -326,14 +326,14 @@ export function TradeImportClient({
               <tbody className="divide-y divide-white/5 bg-slate-950/40">
                 {result.diagnostics.map((diagnostic) => (
                   <tr key={`${diagnostic.rowNumber}-${diagnostic.status}`}>
-                    <td className="whitespace-nowrap px-4 py-3">{diagnostic.rowNumber}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{diagnostic.status}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{diagnostic.comparisonMethod}</td>
-                    <td className="min-w-96 px-4 py-3 font-mono text-xs text-slate-300">
+                    <td className="whitespace-nowrap px-4 py-3" data-i18n-skip>{diagnostic.rowNumber}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold" data-i18n-skip>{diagnostic.status}</td>
+                    <td className="whitespace-nowrap px-4 py-3" data-i18n-skip>{diagnostic.comparisonMethod}</td>
+                    <td className="min-w-96 px-4 py-3 font-mono text-xs text-slate-300" data-i18n-skip>
                       {Object.entries(diagnostic.comparisonFields).map(([key, value]) => `${key}=${value}`).join(" | ") || "None"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">{diagnostic.matchingTradeId ?? "None"}</td>
-                    <td className="min-w-80 px-4 py-3">{diagnostic.reason}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs" data-i18n-skip>{diagnostic.matchingTradeId ?? "None"}</td>
+                    <td className="min-w-80 px-4 py-3" data-i18n-skip>{diagnostic.reason}</td>
                   </tr>
                 ))}
               </tbody>

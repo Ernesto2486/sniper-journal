@@ -197,17 +197,20 @@ function buildEdgePerformance(
   trades: TradeRecord[],
   labelForTrade: (trade: TradeRecord) => string
 ): EdgePerformancePoint[] {
-  const grouped = new Map<string, TradeRecord[]>();
+  const grouped = new Map<string, { trades: TradeRecord[]; hasSpecifiedLabel: boolean }>();
 
   for (const trade of trades) {
-    const label = labelForTrade(trade).trim() || "Unspecified";
-    const current = grouped.get(label) ?? [];
-    current.push(trade);
+    const rawLabel = labelForTrade(trade).trim();
+    const label = rawLabel || "Unspecified";
+    const current = grouped.get(label) ?? { trades: [], hasSpecifiedLabel: false };
+    current.trades.push(trade);
+    current.hasSpecifiedLabel ||= Boolean(rawLabel);
     grouped.set(label, current);
   }
 
   return [...grouped.entries()]
-    .map(([label, groupTrades]) => {
+    .map(([label, group]) => {
+      const groupTrades = group.trades;
       const wins = groupTrades.filter((trade) => trade.resultUsd > 0);
       const losses = groupTrades.filter((trade) => trade.resultUsd < 0);
       const grossProfit = wins.reduce((sum, trade) => sum + trade.resultUsd, 0);
@@ -215,6 +218,7 @@ function buildEdgePerformance(
 
       return {
         label,
+        isUnspecified: !group.hasSpecifiedLabel,
         pnl: groupTrades.reduce((sum, trade) => sum + trade.resultUsd, 0),
         trades: groupTrades.length,
         winRate: groupTrades.length ? (wins.length / groupTrades.length) * 100 : 0,
@@ -248,6 +252,8 @@ function buildPerformanceByDayOfWeek(trades: TradeRecord[]): PerformancePoint[] 
 function buildDailyPerformance(trades: TradeRecord[]): PeriodPerformancePoint[] {
   return groupedCalendarPoints(trades).map((point) => ({
     label: format(parseISO(point.date), "MMM d"),
+    dateKey: point.date,
+    datePeriod: "day",
     pnl: point.pnl,
     trades: point.trades
   }));
@@ -280,6 +286,8 @@ export function buildDashboardAnalytics(trades: TradeRecord[]): DashboardAnalyti
     running += trade.resultUsd;
     return {
       label: `${format(parseISO(trade.date), "MMM d")} ${trade.instrument}`,
+      dateKey: trade.date,
+      instrument: trade.instrument,
       cumulativePnl: running,
       tradePnl: trade.resultUsd
     };

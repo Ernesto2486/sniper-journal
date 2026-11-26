@@ -12,6 +12,14 @@
 
 :root {
   color-scheme: dark;
+  --theme-background: #090B0F;
+  --theme-card: #13171E;
+  --theme-input: #0D1017;
+  --theme-border: #272D38;
+  --theme-text: #F1F5F9;
+  --theme-text-secondary: #94A3B8;
+  --theme-positive: #10D9A0;
+  --theme-negative: #F87171;
 }
 
 * {
@@ -25,8 +33,8 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Manrope", "Aptos", "Segoe UI", sans-serif;
-  background: #050505;
+  font-family: "Inter", "Aptos", "Segoe UI", sans-serif;
+  background: var(--theme-background);
 }
 
 h1,
@@ -35,7 +43,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: "Space Grotesk", "Aptos Display", sans-serif;
+  font-family: "Inter", "Aptos", "Segoe UI", sans-serif;
 }
 
 a {
@@ -56,25 +64,31 @@ textarea {
 }
 
 .panel {
-  @apply rounded-3xl border border-white/10 bg-white/5 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur-xl;
+  @apply rounded-3xl border shadow-none;
+  border-color: var(--theme-border);
+  background: var(--theme-card);
 }
 
 .panel-muted {
-  @apply rounded-3xl border border-white/[0.08] bg-slate-950/40 backdrop-blur-xl;
+  @apply rounded-3xl border;
+  border-color: var(--theme-border);
+  background: var(--theme-input);
 }
 
 .field {
-  @apply w-full rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/20;
+  @apply w-full rounded-2xl border px-4 py-3 text-sm outline-none transition focus:border-emerald-400/60 focus:ring-2 focus:ring-emerald-400/20;
+  border-color: var(--theme-border);
+  background: var(--theme-input);
+  color: var(--theme-text);
 }
 
 .label {
-  @apply mb-2 block text-xs font-semibold uppercase tracking-[0.24em] text-slate-400;
+  @apply mb-2 block text-xs font-semibold uppercase text-slate-400;
+  letter-spacing: 0.12em;
 }
 
 .metric-glow {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
-    radial-gradient(circle at top left, rgba(45, 212, 166, 0.12), transparent 48%);
+  background: var(--theme-card);
 }
 
 .grid-fade {
@@ -187,5 +201,6 @@ html[data-theme="light"] textarea {
 }
 
 html:not([data-theme="light"]) body {
-  background: #050505 !important;
+  background: var(--theme-background) !important;
+  color: var(--theme-text);
 }

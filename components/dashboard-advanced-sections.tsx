@@ -1,8 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { es as spanishLocale } from "date-fns/locale";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTooltipStyles } from "@/components/chart-tooltip-styles";
+import { useLanguage } from "@/components/language-provider";
+import { translateExact } from "@/lib/i18n";
 import type { EquityPoint, PerformancePoint } from "@/lib/types";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -35,9 +39,14 @@ export function AdvancedEquityCurveSection({
   data: DrawdownEquityPoint[];
   metrics: EquityMetrics;
 }) {
+  const { language } = useLanguage();
   const [showDrawdown, setShowDrawdown] = useState(false);
   const chartColor = showDrawdown ? "#fb7185" : "#2dd4a6";
   const gradientId = showDrawdown ? "drawdownFill" : "advancedEquityFill";
+  const chartData = useMemo(() => data.map((point) => ({
+    ...point,
+    label: `${format(parseISO(point.dateKey), language === "es" ? "d MMM" : "MMM d", language === "es" ? { locale: spanishLocale } : {})} ${point.instrument}`
+  })), [data, language]);
 
   function resetView() {
     setShowDrawdown(false);
@@ -82,7 +91,7 @@ export function AdvancedEquityCurveSection({
 
       <div className="mt-5 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data}>
+          <AreaChart data={chartData}>
             <defs>
               <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="5%" stopColor={chartColor} stopOpacity={0.45} />
@@ -121,8 +130,22 @@ function EquityMetric({ label, value, tone = "neutral" }: { label: string; value
 }
 
 export function PeriodPerformanceSection({ data }: { data: PeriodDataset }) {
+  const { language } = useLanguage();
   const [activeTab, setActiveTab] = useState<PeriodKey>("daily");
   const activeData = useMemo(() => data[activeTab], [activeTab, data]);
+  const chartData = useMemo(() => activeData.map((point) => {
+    if (!point.dateKey || !point.datePeriod) return point;
+    const date = parseISO(point.dateKey);
+    const formatDate = (pattern: string) => format(date, pattern, language === "es" ? { locale: spanishLocale } : {});
+    const dateLabel = point.datePeriod === "day"
+      ? formatDate(language === "es" ? "d MMM" : "MMM d")
+      : point.datePeriod === "week"
+        ? `${translateExact("Week of", language)} ${formatDate(language === "es" ? "d MMM" : "MMM d")}`
+        : point.datePeriod === "month"
+          ? formatDate("MMM yyyy")
+          : formatDate("yyyy");
+    return { ...point, label: dateLabel };
+  }), [activeData, language]);
 
   return (
     <section className="panel p-5">
@@ -152,7 +175,7 @@ export function PeriodPerformanceSection({ data }: { data: PeriodDataset }) {
 
       <div className="mt-5 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={activeData}>
+          <BarChart data={chartData}>
             <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
             <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={18} />
             <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={86} />
@@ -161,7 +184,7 @@ export function PeriodPerformanceSection({ data }: { data: PeriodDataset }) {
               formatter={(value: number) => formatCurrency(value)}
             />
             <Bar dataKey="value" radius={[10, 10, 0, 0]}>
-              {activeData.map((point) => (
+              {chartData.map((point) => (
                 <Cell key={point.label} fill={point.value >= 0 ? "#34d399" : "#fb7185"} />
               ))}
             </Bar>

@@ -48,8 +48,10 @@ function SetupCard({ setup, disabled }: { setup: SetupRecord; disabled: boolean 
     <article className="panel p-5">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xl font-semibold">{setup.setupName}</p>
-          <p className="mt-1 text-sm text-slate-400">{setup.category || "Uncategorized"} | {setup.preferredTimeframe || "No timeframe"}</p>
+          <p className="text-xl font-semibold" data-i18n-skip>{setup.setupName}</p>
+          <p className="mt-1 text-sm text-slate-400">
+            {setup.category ? <span data-i18n-skip>{setup.category}</span> : "Uncategorized"} | {setup.preferredTimeframe || "No timeframe"}
+          </p>
         </div>
         <div className="flex gap-2">
           <form action={favoriteAction}>

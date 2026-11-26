@@ -278,6 +278,8 @@ export interface DashboardSummary {
 
 export interface EquityPoint {
   label: string;
+  dateKey: string;
+  instrument: string;
   cumulativePnl: number;
   tradePnl: number;
 }
@@ -290,6 +292,8 @@ export interface DistributionPoint {
 
 export interface PerformancePoint {
   label: string;
+  dateKey?: string;
+  datePeriod?: "day" | "week" | "month" | "year";
   value: number;
   trades: number;
   winRate?: number;
@@ -306,6 +310,7 @@ export interface AccountPerformancePoint {
 
 export interface EdgePerformancePoint {
   label: string;
+  isUnspecified: boolean;
   pnl: number;
   trades: number;
   winRate: number;
@@ -317,6 +322,8 @@ export interface EdgePerformancePoint {
 
 export interface PeriodPerformancePoint {
   label: string;
+  dateKey?: string;
+  datePeriod?: "day" | "week" | "month" | "year";
   pnl: number;
   trades: number;
 }

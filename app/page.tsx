@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { LanguageSelector } from "@/components/language-selector";
 
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,_#0f3b2e,_#020617_35%,_#020617_100%)] text-white">
+      <LanguageSelector compact />
       <section className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-16">
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div>

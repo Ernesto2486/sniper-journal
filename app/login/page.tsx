@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { loginAction, signupAction } from "@/app/login/actions";
+import { LanguageSelector } from "@/components/language-selector";
 import { getAuthState } from "@/lib/data";
 
 export default async function LoginPage({
@@ -11,6 +12,7 @@ export default async function LoginPage({
   if (auth.user || auth.isDemo) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6 py-20">
+        <LanguageSelector compact />
         <div className="panel max-w-xl p-10 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-300">Apex Journal</p>
           <h1 className="mt-4 text-4xl font-semibold tracking-tight">Your workspace is ready.</h1>
@@ -29,6 +31,7 @@ export default async function LoginPage({
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-6">
+      <LanguageSelector compact />
       <section className="panel w-full max-w-[480px] p-6 sm:p-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.32em] text-emerald-300">SNIPER JOURNAL</p>

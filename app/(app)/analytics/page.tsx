@@ -43,7 +43,7 @@ export default async function AnalyticsPage({
               <label className="label">Account</label>
               <select className="field" name="account" defaultValue={selectedAccount}>
                 <option value="all">All Accounts</option>
-                {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountName}</option>)}
+                {accounts.map((account) => <option key={account.id} value={account.id} data-i18n-skip>{account.accountName}</option>)}
               </select>
             </div>
             <div><label className="label">From</label><input className="field" type="date" name="from" defaultValue={params.from} /></div>
@@ -87,11 +87,11 @@ export default async function AnalyticsPage({
           <div className="mt-5 space-y-4">
             <div className="rounded-3xl border border-emerald-300/15 bg-emerald-400/10 p-5">
               <p className="label text-emerald-200">Best account</p>
-              <p className="text-2xl font-semibold text-emerald-100">{summary.bestAccount}</p>
+              <p className="text-2xl font-semibold text-emerald-100" data-i18n-skip>{summary.bestAccount}</p>
             </div>
             <div className="rounded-3xl border border-rose-300/15 bg-rose-400/10 p-5">
               <p className="label text-rose-200">Worst account</p>
-              <p className="text-2xl font-semibold text-rose-100">{summary.worstAccount}</p>
+              <p className="text-2xl font-semibold text-rose-100" data-i18n-skip>{summary.worstAccount}</p>
             </div>
             <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
               <p className="label">Max drawdown</p>
@@ -103,7 +103,9 @@ export default async function AnalyticsPage({
 
       <section className="grid gap-6 xl:grid-cols-2">
         <ChartCard title="Performance by account" description="Account P/L, trade count, and win-rate context.">
-          <PerformanceBarChart data={analytics.performanceByAccount.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#2dd4bf" />
+          <div data-i18n-skip>
+            <PerformanceBarChart data={analytics.performanceByAccount.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#2dd4bf" />
+          </div>
         </ChartCard>
         <PerformanceStatsTable title="Performance by Timeframe" rows={analytics.performanceByTimeframe} />
       </section>
@@ -115,7 +117,7 @@ export default async function AnalyticsPage({
           <PerformanceBarChart data={analytics.performanceByTimeframe.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#a78bfa" />
         </ChartCard>
         <ChartCard title="Daily performance" description="Day-by-day P/L reveals whether results are smooth or overly concentrated.">
-          <PerformanceBarChart data={analytics.dailyPerformance.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades }))} color="#60a5fa" />
+          <PerformanceBarChart data={analytics.dailyPerformance.map((item) => ({ label: item.label, dateKey: item.dateKey, datePeriod: item.datePeriod, value: item.pnl, trades: item.trades }))} color="#60a5fa" />
         </ChartCard>
       </section>
 
@@ -135,7 +137,7 @@ export default async function AnalyticsPage({
             <tbody className="divide-y divide-white/5 bg-slate-950/40">
               {analytics.performanceByAccount.map((account) => (
                 <tr key={account.accountId ?? "unassigned"}>
-                  <td className="px-4 py-4 font-medium">{account.label}</td>
+                  <td className="px-4 py-4 font-medium" data-i18n-skip>{account.label}</td>
                   <td className="px-4 py-4">{account.trades}</td>
                   <td className="px-4 py-4">{account.winRate.toFixed(2)}%</td>
                   <td className="px-4 py-4">{account.averageRr.toFixed(2)}R</td>
@@ -169,7 +171,7 @@ function PerformanceStatsTable({ title, rows }: { title: string; rows: EdgePerfo
           <tbody className="divide-y divide-white/5 bg-slate-950/40">
             {rows.length ? rows.map((row) => (
               <tr key={row.label}>
-                <td className="px-4 py-4 font-medium">{row.label}</td>
+                <td className="px-4 py-4 font-medium" data-i18n-skip={!row.isUnspecified ? "" : undefined}>{row.label}</td>
                 <td className="px-4 py-4">{row.trades}</td>
                 <td className="px-4 py-4">{row.winRate.toFixed(2)}%</td>
                 <td className="px-4 py-4">{row.averageRr.toFixed(2)}R</td>
