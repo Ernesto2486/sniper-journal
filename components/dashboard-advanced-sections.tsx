@@ -41,7 +41,7 @@ export function AdvancedEquityCurveSection({
 }) {
   const { language } = useLanguage();
   const [showDrawdown, setShowDrawdown] = useState(false);
-  const chartColor = showDrawdown ? "#fb7185" : "#2dd4a6";
+  const chartColor = showDrawdown ? "var(--theme-negative)" : "var(--theme-positive)";
   const gradientId = showDrawdown ? "drawdownFill" : "advancedEquityFill";
   const chartData = useMemo(() => data.map((point) => ({
     ...point,
@@ -98,9 +98,9 @@ export function AdvancedEquityCurveSection({
                 <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} minTickGap={30} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={90} />
+            <CartesianGrid stroke="var(--theme-chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} minTickGap={30} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={90} />
             <Tooltip
               {...chartTooltipStyles}
               formatter={(value: number) => formatCurrency(value)}
@@ -124,7 +124,7 @@ function EquityMetric({ label, value, tone = "neutral" }: { label: string; value
   return (
     <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-      <p className={cn("mt-2 text-xl font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>{value}</p>
+      <p className={cn("mt-2 text-xl font-semibold tabular-nums", tone === "profit" && "text-profit", tone === "loss" && "text-loss")}>{value}</p>
     </div>
   );
 }
@@ -176,16 +176,16 @@ export function PeriodPerformanceSection({ data }: { data: PeriodDataset }) {
       <div className="mt-5 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData}>
-            <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={18} />
-            <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={86} />
+            <CartesianGrid stroke="var(--theme-chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} tickLine={false} axisLine={false} minTickGap={18} />
+            <YAxis tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} tickFormatter={(value) => formatCurrency(Number(value))} tickLine={false} axisLine={false} width={86} />
             <Tooltip
               {...chartTooltipStyles}
               formatter={(value: number) => formatCurrency(value)}
             />
             <Bar dataKey="value" radius={[10, 10, 0, 0]}>
               {chartData.map((point) => (
-                <Cell key={point.label} fill={point.value >= 0 ? "#34d399" : "#fb7185"} />
+                <Cell key={point.label} fill={point.value >= 0 ? "var(--theme-positive)" : "var(--theme-negative)"} />
               ))}
             </Bar>
           </BarChart>

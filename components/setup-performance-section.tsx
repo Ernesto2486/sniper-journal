@@ -64,7 +64,7 @@ export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[]
             value: item.pnl,
             trades: item.trades,
             winRate: item.winRate
-          }))} color="#38bdf8" />
+          }))} color="var(--theme-chart-teal)" />
         </div>
       </section>
 
@@ -89,11 +89,11 @@ export function SetupPerformanceSection({ rows }: { rows: EdgePerformancePoint[]
                   <td className="whitespace-nowrap px-4 py-4 font-medium" data-i18n-skip={!row.isUnspecified ? "" : undefined}>{row.label}</td>
                   <td className="px-4 py-4">{row.trades}</td>
                   <td className="px-4 py-4">{row.winRate.toFixed(2)}%</td>
-                  <td className={cn("px-4 py-4 font-semibold", row.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(row.pnl)}</td>
+                  <td className={cn("px-4 py-4 font-semibold tabular-nums", row.pnl >= 0 ? "text-profit" : "text-loss")}>{formatCurrency(row.pnl)}</td>
                   <td className="px-4 py-4">{row.averageRr.toFixed(2)}R</td>
                   <td className="px-4 py-4">{row.profitFactor.toFixed(2)}</td>
-                  <td className="px-4 py-4 text-emerald-300">{formatCurrency(row.averageWinner)}</td>
-                  <td className="px-4 py-4 text-rose-300">{formatCurrency(row.averageLoser)}</td>
+                  <td className="px-4 py-4 text-profit tabular-nums">{formatCurrency(row.averageWinner)}</td>
+                  <td className="px-4 py-4 text-loss tabular-nums">{formatCurrency(row.averageLoser)}</td>
                 </tr>
               )) : (
                 <tr><td className="px-4 py-6 text-slate-400" colSpan={8}>No setup trades match the selected filters.</td></tr>
@@ -132,7 +132,7 @@ function Metric({ label, value, tone = "neutral" }: { label: string; value: stri
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
       <p className="text-xs uppercase tracking-[0.16em] text-slate-500">{label}</p>
-      <p className={cn("mt-1 font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>{value}</p>
+      <p className={cn("mt-1 font-semibold tabular-nums", tone === "profit" && "text-profit", tone === "loss" && "text-loss")}>{value}</p>
     </div>
   );
 }

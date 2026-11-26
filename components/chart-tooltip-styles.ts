@@ -1,14 +1,14 @@
 export const chartTooltipStyles = {
   contentStyle: {
-    background: "#08111f",
-    border: "1px solid rgba(148,163,184,0.16)",
+    background: "var(--theme-tooltip-background)",
+    border: "1px solid var(--theme-tooltip-border)",
     borderRadius: 16,
-    color: "#FEF3C7"
+    color: "var(--theme-tooltip-text)"
   },
   labelStyle: {
-    color: "#FEF3C7"
+    color: "var(--theme-tooltip-text)"
   },
   itemStyle: {
-    color: "#FEF3C7"
+    color: "var(--theme-tooltip-text)"
   }
 };

@@ -68,18 +68,18 @@ export default async function AccountsPage({
                 </div>
                 <div className="text-right">
                   <p className="label">Balance</p>
-                  <p className="text-2xl font-semibold text-emerald-200">{formatCurrency(balance.currentBalance)}</p>
+                  <p className="text-2xl font-semibold text-profit tabular-nums">{formatCurrency(balance.currentBalance)}</p>
                 </div>
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <p className="label">Starting balance</p>
-                  <p className="text-lg font-semibold">{formatCurrency(account.startingBalance)}</p>
+                  <p className="text-lg font-semibold tabular-nums">{formatCurrency(account.startingBalance)}</p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <p className="label">Net change</p>
-                  <p className={`text-lg font-semibold ${balance.netChange >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                  <p className={`text-lg font-semibold tabular-nums ${balance.netChange >= 0 ? "text-profit" : "text-loss"}`}>
                     {formatCurrency(balance.netChange)}
                   </p>
                 </div>
@@ -134,15 +134,15 @@ function AccountForm({
       </div>
       <div>
         <label className="label">Starting balance</label>
-        <input className="field" type="number" step="0.01" name="starting_balance" defaultValue={account?.startingBalance ?? 0} />
+        <input className="field tabular-nums" type="number" step="0.01" name="starting_balance" defaultValue={account?.startingBalance ?? 0} />
       </div>
       <div>
         <label className="label">Current balance</label>
-        <input className="field" value={formatCurrency(calculatedCurrentBalance)} readOnly />
+        <input className="field tabular-nums" value={formatCurrency(calculatedCurrentBalance)} readOnly />
       </div>
       <div>
         <label className="label">Net change</label>
-        <input className={`field ${calculatedNetChange >= 0 ? "text-emerald-300" : "text-rose-300"}`} value={formatCurrency(calculatedNetChange)} readOnly />
+        <input className={`field tabular-nums ${calculatedNetChange >= 0 ? "text-profit" : "text-loss"}`} value={formatCurrency(calculatedNetChange)} readOnly />
       </div>
       <label className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-200 xl:col-span-2">
         <span>Active</span>

@@ -42,7 +42,7 @@ export function TradeTable({ trades }: { trades: TradeRecord[] }) {
                   <p className="mt-1 text-slate-400" data-i18n-skip>{trade.setupTags.join(", ") || "No tags"}</p>
                 </td>
                 <td className="px-4 py-4">
-                  <p className={cn("font-semibold", trade.resultUsd >= 0 ? "text-emerald-300" : "text-rose-300")}>
+                  <p className={cn("font-semibold tabular-nums", trade.resultUsd >= 0 ? "text-profit" : "text-loss")}>
                     {formatCurrency(trade.resultUsd)}
                   </p>
                   <p className="mt-1 text-slate-400">{formatPercent(trade.resultPercent)}</p>

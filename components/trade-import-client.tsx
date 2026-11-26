@@ -349,7 +349,7 @@ function ResultCard({ label, value, tone = "neutral" }: { label: string; value: 
   return (
     <div className="panel p-5">
       <p className="label">{label}</p>
-      <p className={`text-3xl font-semibold ${tone === "profit" ? "text-emerald-300" : tone === "loss" ? "text-rose-300" : ""}`}>{value}</p>
+      <p className={`text-3xl font-semibold tabular-nums ${tone === "profit" ? "text-profit" : tone === "loss" ? "text-loss" : ""}`}>{value}</p>
     </div>
   );
 }

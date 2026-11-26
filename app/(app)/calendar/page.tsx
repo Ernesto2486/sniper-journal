@@ -50,8 +50,8 @@ function buildWeeklySummaries(days: CalendarDay[], trades: TradeRecord[]) {
 }
 
 function pnlTone(value: number) {
-  if (value > 0) return "text-emerald-300";
-  if (value < 0) return "text-rose-300";
+  if (value > 0) return "text-profit";
+  if (value < 0) return "text-loss";
   return "text-slate-400";
 }
 
@@ -107,7 +107,7 @@ export default async function CalendarPage({
                     <p className="text-sm font-semibold text-slate-100"><LocalizedCalendarDate dateKey={week.startDate} format="short" /> - <LocalizedCalendarDate dateKey={week.endDate} format="short" /></p>
                     <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">{week.trades} trades</p>
                   </div>
-                  <p className={cn("text-lg font-semibold", pnlTone(week.pnl))}>{formatCurrency(week.pnl)}</p>
+                  <p className={cn("text-lg font-semibold tabular-nums", pnlTone(week.pnl))}>{formatCurrency(week.pnl)}</p>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -129,7 +129,7 @@ function Metric({ label, value, tone = "text-slate-200" }: { label: string; valu
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <p className={cn("mt-2 font-semibold", tone)}>{value}</p>
+      <p className={cn("mt-2 font-semibold tabular-nums", tone)}>{value}</p>
     </div>
   );
 }

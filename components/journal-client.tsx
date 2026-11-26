@@ -1019,7 +1019,7 @@ function WeeklyStatCard({ label, value, tone = "neutral", preserveValue = false 
   return (
     <div className="panel p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{label}</p>
-      <p className={cn("mt-2 text-lg font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")} data-i18n-skip={preserveValue ? "" : undefined}>{value}</p>
+      <p className={cn("mt-2 text-lg font-semibold tabular-nums", tone === "profit" && "text-profit", tone === "loss" && "text-loss")} data-i18n-skip={preserveValue ? "" : undefined}>{value}</p>
     </div>
   );
 }

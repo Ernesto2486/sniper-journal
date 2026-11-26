@@ -370,7 +370,7 @@ export default async function DashboardPage({
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
             <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Today&apos;s P&amp;L</p>
-              <p className={cn("mt-3 text-3xl font-semibold", todaysPnl > 0 ? "text-emerald-300" : todaysPnl < 0 ? "text-rose-300" : "text-slate-200")}>{formatCurrency(todaysPnl)}</p>
+              <p className={cn("mt-3 text-3xl font-semibold tabular-nums", todaysPnl > 0 ? "text-profit" : todaysPnl < 0 ? "text-loss" : "text-slate-200")}>{formatCurrency(todaysPnl)}</p>
               <p className="mt-2 text-sm text-slate-500">Based on today and the selected account filter.</p>
             </div>
             <ShareTodaysPnlButton todaysPnl={todaysPnl} />
@@ -378,21 +378,21 @@ export default async function DashboardPage({
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
+          <div className="min-w-0 rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Best account</p>
-            <p className="mt-3 text-2xl font-semibold" data-i18n-skip>{summary.bestAccount}</p>
+            <p className="mt-3 truncate text-2xl font-semibold" title={summary.bestAccount} data-i18n-skip>{summary.bestAccount}</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Average RR</p>
-            <p className="mt-3 text-2xl font-semibold">{summary.averageRr.toFixed(2)}R</p>
+            <p className="mt-3 text-2xl font-semibold tabular-nums">{summary.averageRr.toFixed(2)}R</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Plan follow rate</p>
-            <p className="mt-3 text-2xl font-semibold">{summary.planFollowRate.toFixed(1)}%</p>
+            <p className="mt-3 text-2xl font-semibold tabular-nums">{summary.planFollowRate.toFixed(1)}%</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-slate-950/50 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Trades logged</p>
-            <p className="mt-3 text-2xl font-semibold">{filteredTrades.length}</p>
+            <p className="mt-3 text-2xl font-semibold tabular-nums">{filteredTrades.length}</p>
           </div>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -489,7 +489,7 @@ export default async function DashboardPage({
                   <tr key={trade.id} className="text-slate-200">
                     <td className="py-4 pr-4 font-semibold" data-i18n-skip>{trade.instrument}</td>
                     <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.optionType ? `${trade.direction} ${trade.optionType}` : trade.direction}</td>
-                    <td className={cn("py-4 pr-4 font-semibold", trade.resultUsd > 0 ? "text-emerald-300" : trade.resultUsd < 0 ? "text-rose-300" : "text-slate-300")}>{formatCurrency(trade.resultUsd)}</td>
+                    <td className={cn("py-4 pr-4 font-semibold tabular-nums", trade.resultUsd > 0 ? "text-profit" : trade.resultUsd < 0 ? "text-loss" : "text-slate-300")}>{formatCurrency(trade.resultUsd)}</td>
                     <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.setup}</td>
                     <td className="py-4 pr-4 text-slate-300" data-i18n-skip>{trade.tradingAccountName || "Unassigned"}</td>
                   </tr>
@@ -550,7 +550,7 @@ export default async function DashboardPage({
                     <td className="whitespace-nowrap px-3 py-3 font-medium" data-i18n-skip={!setup.isUnspecified ? "" : undefined}>{setup.label}</td>
                     <td className="px-3 py-3">{setup.trades}</td>
                     <td className="px-3 py-3">{formatPercent(setup.winRate)}</td>
-                    <td className={cn("px-3 py-3 font-semibold", setup.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(setup.pnl)}</td>
+                    <td className={cn("px-3 py-3 font-semibold tabular-nums", setup.pnl >= 0 ? "text-profit" : "text-loss")}>{formatCurrency(setup.pnl)}</td>
                   </tr>
                 )) : (
                   <tr><td className="px-3 py-5 text-slate-400" colSpan={4}>No setup performance yet.</td></tr>
@@ -598,7 +598,7 @@ function CompactSetupSummary({
       <p className="mt-2 truncate font-semibold text-slate-100" data-i18n-skip={setup && !setup.isUnspecified ? "" : undefined}>{setupLabel}</p>
       <div className="mt-2 flex items-center justify-between gap-2 text-xs">
         <span className="text-slate-500">{setup?.trades ?? 0} trades</span>
-        <span className={cn("font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>
+        <span className={cn("font-semibold tabular-nums", tone === "profit" && "text-profit", tone === "loss" && "text-loss")}>
           {formatCurrency(setup?.pnl ?? 0)}
         </span>
       </div>
@@ -618,7 +618,7 @@ function BalanceMetric({
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <p className={cn("mt-2 text-lg font-semibold", tone === "profit" && "text-emerald-300", tone === "loss" && "text-rose-300")}>
+      <p className={cn("mt-2 text-lg font-semibold tabular-nums", tone === "profit" && "text-profit", tone === "loss" && "text-loss")}>
         {value}
       </p>
     </div>

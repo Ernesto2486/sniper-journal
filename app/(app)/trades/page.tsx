@@ -138,7 +138,7 @@ export default async function TradesPage({
       <section className="grid gap-4 md:grid-cols-4">
         <div className="panel p-5"><p className="label">Filtered Trades</p><p className="text-3xl font-semibold">{result.total}</p></div>
         <div className="panel p-5"><p className="label">Page Win Rate</p><p className="text-3xl font-semibold">{analytics.summary.winRate.toFixed(2)}%</p></div>
-        <div className="panel p-5"><p className="label">Page Net P/L</p><p className={`text-3xl font-semibold ${analytics.summary.netPnl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{analytics.summary.netPnl.toFixed(2)} USD</p></div>
+        <div className="panel p-5"><p className="label">Page Net P/L</p><p className={`text-3xl font-semibold tabular-nums ${analytics.summary.netPnl >= 0 ? "text-profit" : "text-loss"}`}>{analytics.summary.netPnl.toFixed(2)} USD</p></div>
         <div className="panel p-5"><p className="label">Page Average RR</p><p className="text-3xl font-semibold">{analytics.summary.averageRr.toFixed(2)}R</p></div>
       </section>
 

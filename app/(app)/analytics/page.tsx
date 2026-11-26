@@ -71,11 +71,11 @@ export default async function AnalyticsPage({
       </section>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <div className="panel p-5"><p className="label">PnL</p><p className={`text-3xl font-semibold ${summary.netPnl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{formatCurrency(summary.netPnl)}</p></div>
-        <div className="panel p-5"><p className="label">Win rate</p><p className="text-3xl font-semibold">{summary.winRate.toFixed(2)}%</p></div>
-        <div className="panel p-5"><p className="label">Total trades</p><p className="text-3xl font-semibold">{summary.totalTrades}</p></div>
-        <div className="panel p-5"><p className="label">Average RR</p><p className="text-3xl font-semibold">{summary.averageRr.toFixed(2)}R</p></div>
-        <div className="panel p-5"><p className="label">Profit factor</p><p className="text-3xl font-semibold">{summary.profitFactor.toFixed(2)}</p></div>
+        <div className="panel p-5"><p className="label">PnL</p><p className={`text-3xl font-semibold tabular-nums ${summary.netPnl >= 0 ? "text-profit" : "text-loss"}`}>{formatCurrency(summary.netPnl)}</p></div>
+        <div className="panel p-5"><p className="label">Win rate</p><p className="text-3xl font-semibold tabular-nums">{summary.winRate.toFixed(2)}%</p></div>
+        <div className="panel p-5"><p className="label">Total trades</p><p className="text-3xl font-semibold tabular-nums">{summary.totalTrades}</p></div>
+        <div className="panel p-5"><p className="label">Average RR</p><p className="text-3xl font-semibold tabular-nums">{summary.averageRr.toFixed(2)}R</p></div>
+        <div className="panel p-5"><p className="label">Profit factor</p><p className="text-3xl font-semibold tabular-nums">{summary.profitFactor.toFixed(2)}</p></div>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
@@ -104,7 +104,7 @@ export default async function AnalyticsPage({
       <section className="grid gap-6 xl:grid-cols-2">
         <ChartCard title="Performance by account" description="Account P/L, trade count, and win-rate context.">
           <div data-i18n-skip>
-            <PerformanceBarChart data={analytics.performanceByAccount.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#2dd4bf" />
+            <PerformanceBarChart data={analytics.performanceByAccount.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="var(--theme-chart-teal)" />
           </div>
         </ChartCard>
         <PerformanceStatsTable title="Performance by Timeframe" rows={analytics.performanceByTimeframe} />
@@ -114,10 +114,10 @@ export default async function AnalyticsPage({
 
       <section className="grid gap-6 xl:grid-cols-2">
         <ChartCard title="Performance by timeframe" description="Execution timeframe P/L, trade count, and win-rate context.">
-          <PerformanceBarChart data={analytics.performanceByTimeframe.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="#a78bfa" />
+          <PerformanceBarChart data={analytics.performanceByTimeframe.map((item) => ({ label: item.label, value: item.pnl, trades: item.trades, winRate: item.winRate }))} color="var(--theme-chart-purple)" />
         </ChartCard>
         <ChartCard title="Daily performance" description="Day-by-day P/L reveals whether results are smooth or overly concentrated.">
-          <PerformanceBarChart data={analytics.dailyPerformance.map((item) => ({ label: item.label, dateKey: item.dateKey, datePeriod: item.datePeriod, value: item.pnl, trades: item.trades }))} color="#60a5fa" />
+          <PerformanceBarChart data={analytics.dailyPerformance.map((item) => ({ label: item.label, dateKey: item.dateKey, datePeriod: item.datePeriod, value: item.pnl, trades: item.trades }))} color="var(--theme-chart-blue)" />
         </ChartCard>
       </section>
 
@@ -141,7 +141,7 @@ export default async function AnalyticsPage({
                   <td className="px-4 py-4">{account.trades}</td>
                   <td className="px-4 py-4">{account.winRate.toFixed(2)}%</td>
                   <td className="px-4 py-4">{account.averageRr.toFixed(2)}R</td>
-                  <td className={`px-4 py-4 font-semibold ${account.pnl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{formatCurrency(account.pnl)}</td>
+                  <td className={`px-4 py-4 font-semibold tabular-nums ${account.pnl >= 0 ? "text-profit" : "text-loss"}`}>{formatCurrency(account.pnl)}</td>
                 </tr>
               ))}
             </tbody>
@@ -176,7 +176,7 @@ function PerformanceStatsTable({ title, rows }: { title: string; rows: EdgePerfo
                 <td className="px-4 py-4">{row.winRate.toFixed(2)}%</td>
                 <td className="px-4 py-4">{row.averageRr.toFixed(2)}R</td>
                 <td className="px-4 py-4">{row.profitFactor.toFixed(2)}</td>
-                <td className={cn("px-4 py-4 font-semibold", row.pnl >= 0 ? "text-emerald-300" : "text-rose-300")}>{formatCurrency(row.pnl)}</td>
+                <td className={cn("px-4 py-4 font-semibold tabular-nums", row.pnl >= 0 ? "text-profit" : "text-loss")}>{formatCurrency(row.pnl)}</td>
               </tr>
             )) : (
               <tr>

@@ -36,7 +36,7 @@ export function CalendarGrid({
             </div>
             <div
               className={`mt-6 rounded-2xl px-3 py-2 text-sm font-semibold ${
-                day.point.pnl > 0 ? "bg-emerald-400/12 text-emerald-200" : day.point.pnl < 0 ? "bg-rose-400/12 text-rose-200" : "bg-white/5 text-slate-400"
+                day.point.pnl > 0 ? "bg-emerald-400/12 text-profit" : day.point.pnl < 0 ? "bg-rose-400/12 text-loss" : "bg-white/5 text-slate-400"
               }`}
             >
               {formatCurrency(day.point.pnl)}

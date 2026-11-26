@@ -11,7 +11,7 @@ import { formatCurrency } from "@/lib/utils";
 
 export function PerformanceBarChart({
   data,
-  color = "#38bdf8"
+  color = "var(--theme-chart-blue)"
 }: {
   data: PerformancePoint[];
   color?: string;
@@ -34,9 +34,9 @@ export function PerformanceBarChart({
     <div className="h-80 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData}>
-          <CartesianGrid stroke="rgba(148,163,184,0.12)" vertical={false} />
-          <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 12 }} tickLine={false} axisLine={false} />
-          <YAxis tick={{ fill: "#94a3b8", fontSize: 12 }} tickFormatter={(value) => formatCurrency(value)} tickLine={false} axisLine={false} width={86} />
+          <CartesianGrid stroke="var(--theme-chart-grid)" vertical={false} />
+          <XAxis dataKey="label" tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fill: "var(--theme-text-secondary)", fontSize: 13 }} tickFormatter={(value) => formatCurrency(value)} tickLine={false} axisLine={false} width={86} />
           <Tooltip
             {...chartTooltipStyles}
             formatter={(value: number) => formatCurrency(value)}

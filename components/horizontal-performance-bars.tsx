@@ -50,8 +50,8 @@ export function HorizontalPerformanceBars({
               <div
                 className={cn(
                   "h-full rounded-full transition-[width]",
-                  tone === "positive" && "bg-[#10D9A0]",
-                  tone === "negative" && "bg-[#F87171]",
+                  tone === "positive" && "bg-profit",
+                  tone === "negative" && "bg-loss",
                   tone === "neutral" && "bg-slate-500"
                 )}
                 style={{ width: `${width}%` }}
@@ -60,8 +60,8 @@ export function HorizontalPerformanceBars({
             <p
               className={cn(
                 "min-w-28 text-right text-sm font-semibold tabular-nums sm:text-base",
-                tone === "positive" && "text-[#10D9A0]",
-                tone === "negative" && "text-[#F87171]",
+                tone === "positive" && "text-profit",
+                tone === "negative" && "text-loss",
                 tone === "neutral" && "text-slate-300"
               )}
             >

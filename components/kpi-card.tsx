@@ -18,7 +18,7 @@ export function KpiCard({
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">{label}</p>
         {marker ? (
-          <span className={cn("text-sm font-bold", tone === "profit" ? "text-emerald-300" : "text-rose-300")}>
+          <span className={cn("text-sm font-bold", tone === "profit" ? "text-profit" : "text-loss")}>
             {marker}
           </span>
         ) : null}
@@ -26,8 +26,8 @@ export function KpiCard({
       <p
         className={cn(
           "text-3xl font-semibold tabular-nums tracking-tight",
-          tone === "profit" && "text-emerald-300",
-          tone === "loss" && "text-rose-300"
+          tone === "profit" && "text-profit",
+          tone === "loss" && "text-loss"
         )}
       >
         {value}

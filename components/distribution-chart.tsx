@@ -5,7 +5,7 @@ import { chartTooltipStyles } from "@/components/chart-tooltip-styles";
 import type { DistributionPoint } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
-const colors = ["#2dd4a6", "#f87171"];
+const colors = ["var(--theme-positive)", "var(--theme-negative)"];
 
 export function DistributionChart({ data }: { data: DistributionPoint[] }) {
   return (
